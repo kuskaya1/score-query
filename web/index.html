@@ -158,9 +158,15 @@ try {
     const bytes = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
     EMBEDDED_DATA = JSON.parse(new TextDecoder().decode(bytes));
+    // 检查关键结构是否存在（防止旧版本页面或解析失败）
+    if (!EMBEDDED_DATA.manifest || !EMBEDDED_DATA.records || !Array.isArray(EMBEDDED_DATA.records)) {
+      console.error("内嵌数据结构异常：缺少 manifest 或 records");
+      EMBEDDED_DATA = null;
+    }
   }
 } catch (err) {
   console.warn("内嵌成绩数据解析失败", err);
+  EMBEDDED_DATA = null;
 }
 
 // ===== web/js/csv.js =====
@@ -1131,6 +1137,10 @@ function renderStudent(container) {
     resultBox.appendChild(el("div", { className: "alert info" }, "正在查询…"));
     try {
       if (!EMBEDDED_DATA) throw new Error("页面尚未包含成绩数据，请刷新页面或联系老师");
+      // 检查 EMBEDDED_DATA 结构是否完整（防止旧版本页面或解析失败）
+      if (!EMBEDDED_DATA.manifest || !EMBEDDED_DATA.records) {
+        throw new Error("成绩数据格式异常，请联系老师重新内置数据。");
+      }
       const digest = await sha256Hex(examNo);
       const record = EMBEDDED_DATA.records?.[digest] ?? null;
       if (!record) {
