@@ -47,7 +47,7 @@ create table if not exists public.exams (
   exam_time timestamptz not null,
   subject text not null check (char_length(subject) between 1 and 60),
   roster_scope text not null check (char_length(roster_scope) between 1 and 80),
-  -- 花名册作用域，如「2026级3班」，同一作用域内姓名→序号跨考试固定
+  -- 花名册作用域，如「高三19」，同一作用域内姓名→序号跨考试固定
   full_score numeric(6,2) not null default 100 check (full_score > 0),
   publish_status text not null default 'draft' check (publish_status in ('draft', 'published', 'archived')),
   version integer not null default 1 check (version >= 1),
