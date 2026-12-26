@@ -1,0 +1,5 @@
+project_id = "score-query-system"
+
+[functions.sync-scores]
+# Webhook 使用 service_role key 调用，函数入口会再次校验该密钥
+verify_jwt = false
