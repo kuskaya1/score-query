@@ -32,9 +32,10 @@ jobs:
             git checkout -q --orphan gh-pages
             git rm -rf -q . || true
           fi
-          # 只清理站点资源，保留 Edge Function 写入的 data/ 与自定义域名 CNAME
-          find . -mindepth 1 -maxdepth 1 ! -name .git ! -name data ! -name CNAME -exec rm -rf {} +
-          cp -r ../web/. .
+          # 只发布样式等静态资源；index.html 由 Edge Function 注入成绩数据后发布，禁止覆盖
+          find . -mindepth 1 -maxdepth 1 ! -name .git ! -name data ! -name CNAME ! -name index.html -exec rm -rf {} +
+          cp ../web/styles.css .
+          if [ ! -f index.html ]; then cp ../web/index.html .; fi
           mkdir -p data
           touch data/.gitkeep .nojekyll
           git add -A
