@@ -34,7 +34,7 @@ const DATA_BASE = "./data";
 const SCORE_PAYLOAD_B64 = "__SCORE_PAYLOAD_B64__";
 let EMBEDDED_DATA = null;
 try {
-  if (SCORE_PAYLOAD_B64 && SCORE_PAYLOAD_B64 !== "__SCORE_PAYLOAD_B64__") {
+  if (SCORE_PAYLOAD_B64 && !SCORE_PAYLOAD_B64.startsWith("__")) {
     const bin = atob(SCORE_PAYLOAD_B64);
     const bytes = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
