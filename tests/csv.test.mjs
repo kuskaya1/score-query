@@ -62,7 +62,7 @@ sandbox.globalThis = sandbox;
 vm.createContext(sandbox);
 new vm.Script(
   script +
-    "\nglobalThis.__API__ = { normalizeName, normalizeExamNo, sha256Hex, parseCsv, rowsToImportData, buildCsvTemplate, el, formatTime, statusText, parseXlsx, analyzeImportRows, locateHeaderRow, detectColumns, normalizeHeaderCell, colIndexToLetters, readImportFile, FIXED_CLASS };"
+    "\nglobalThis.__API__ = { normalizeName, normalizeExamNo, sha256Hex, parseCsv, rowsToImportData, buildCsvTemplate, el, formatTime, statusText, parseXlsx, parseXlsxSheets, analyzeImportRows, analyzeImportWorkbook, locateHeaderRow, detectColumns, normalizeHeaderCell, colIndexToLetters, readImportFile, FIXED_CLASS };"
 ).runInContext(sandbox);
 
 const api = sandbox.__API__;
@@ -199,9 +199,62 @@ test("CSV 与 Excel 报告共用表头识别，分数列可手动覆盖", () => 
   assert.equal(api.locateHeaderRow([["没有表头的文件"]]), -1);
 
   const rows = [["考号", "姓名", "语文", "名次"], ["20260001", "张三", "90", "1"]];
-  assert.throws(() => api.rowsToImportData(rows, 100), /分数/);
-  const picked = api.rowsToImportData(rows, 100, { scoreColumn: 2 });
+  const auto = api.rowsToImportData(rows, 100);
+  assert.equal(auto.errors.length, 0);
+  assert.equal(auto.data[0].score, 90); // 列名不规范时按数值分布推断出「语文」列
+  const picked = api.rowsToImportData(rows, 100, { scoreColumn: 3 });
   assert.equal(picked.errors.length, 0);
-  assert.equal(picked.data[0].score, 90);
+  assert.equal(picked.data[0].score, 1); // 手动指定优先级更高
   assert.equal(picked.data[0].class_name, api.FIXED_CLASS);
+  assert.equal(api.FIXED_CLASS, "高三19");
+});
+
+test("多工作表 + 多科成绩单：自动选工作表并按考试科目挑分数列", async () => {
+  const files = {
+    "xl/workbook.xml": '<?xml version="1.0"?><workbook><sheets><sheet name="说明" sheetId="1" r:id="rId1"/><sheet name="成绩表" sheetId="2" r:id="rId2"/></sheets></workbook>',
+    "xl/_rels/workbook.xml.rels": '<?xml version="1.0"?><Relationships>' +
+      '<Relationship Id="rId1" Type="x" Target="worksheets/sheet1.xml"/>' +
+      '<Relationship Id="rId2" Type="x" Target="worksheets/sheet2.xml"/></Relationships>',
+    "xl/sharedStrings.xml": '<?xml version="1.0"?><sst>' +
+      "<si><t>制表说明</t></si><si><t>学号</t></si><si><t>姓名</t></si><si><t>语文</t></si><si><t>数学</t></si>" +
+      "<si><t>英语</t></si><si><t>班级名次</t></si><si><t>20260001</t></si><si><t>张三</t></si>" +
+      "<si><t>20260002</t></si><si><t>李四</t></si></sst>",
+    "xl/worksheets/sheet1.xml": '<?xml version="1.0"?><worksheet><sheetData><row r="1"><c r="A1" t="s"><v>0</v></c></row></sheetData></worksheet>',
+    "xl/worksheets/sheet2.xml": '<?xml version="1.0"?><worksheet><sheetData>' +
+      '<row r="1"><c r="A1" t="s"><v>0</v></c></row>' +
+      '<row r="2"><c r="A2" t="s"><v>1</v></c><c r="B2" t="s"><v>2</v></c><c r="C2" t="s"><v>3</v></c>' +
+      '<c r="D2" t="s"><v>4</v></c><c r="E2" t="s"><v>5</v></c><c r="F2" t="s"><v>6</v></c></row>' +
+      '<row r="3"><c r="A3" t="s"><v>7</v></c><c r="B3" t="s"><v>8</v></c><c r="C3"><v>80</v></c>' +
+      '<c r="D3"><v>95</v></c><c r="E3"><v>77</v></c><c r="F3"><v>1</v></c></row>' +
+      '<row r="4"><c r="A4" t="s"><v>9</v></c><c r="B4" t="s"><v>8</v></c><c r="C4"><v>85</v></c>' +
+      '<c r="D4"><v>91</v></c><c r="E4"><v>88</v></c><c r="F4"><v>2</v></c></row>' +
+      "</sheetData></worksheet>",
+  };
+  const buf = await makeXlsxBuffer(files, ["xl/worksheets/sheet2.xml"]);
+  const sheets = await api.parseXlsxSheets(buf);
+  assert.equal(sheets.length, 2);
+
+  const state = await api.readImportFile({ name: "年级成绩单.xlsx", arrayBuffer: async () => buf },
+    { subject: "数学", fullScore: 100 });
+  assert.equal(state.sheetName, "成绩表");
+  assert.equal(state.headerRow, 1);
+  assert.equal(state.columns.score, 3); // 数学列，而非总分/语文
+  assert.ok(state.scoreReason.includes("数学"));
+
+  const r = api.rowsToImportData(state, 100);
+  assert.equal(r.errors.length, 0);
+  assert.equal(r.data.length, 2);
+  assert.equal(r.data[0].score, 95);
+  assert.equal(r.data[1].score, 91);
+  assert.equal(r.data[0].class_name, "高三19");
+});
+
+test("无姓名列的成绩单：用考号生成固定花名册序号", () => {
+  const rows = [["考号", "语文"], ["20260001", "90"], ["20260002", "85"]];
+  const state = api.analyzeImportRows(rows, { subject: "语文" });
+  assert.equal(state.columns.name, -1);
+  assert.equal(state.columns.score, 1);
+  const r = api.rowsToImportData(state, 100);
+  assert.equal(r.errors.length, 0);
+  assert.equal(r.data[0].name, "20260001");
 });
