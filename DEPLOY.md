@@ -1,6 +1,6 @@
 # 成绩查询系统部署手册
 
-按本文从第 1 步做到第 8 步即可上线。前端 JS 已全部内联在 `web/index.html` 中，页面部署只需上传 `index.html` 和 `styles.css` 两个文件。
+按本文从第 1 步做到第 8 步即可上线。采用**单文件数据内嵌链路**（参照 `tricellular-circulation` 项目）：前端 JS 全部内联在 `web/index.html` 中，Edge Function 同步时将已发布成绩以 base64 内嵌到该 HTML 的 `SCORE_PAYLOAD_B64` 常量；学生打开页面时，页面与全部成绩数据**一次性下载到本地**，查分与成绩单 CSV 导出全在浏览器本地完成，无需请求外部 JSON 文件；把网页另存为单个 HTML 即可离线打开。
 
 ## 准备清单
 
@@ -53,7 +53,7 @@ update public.profiles set role = 'teacher' where email = '你的教师邮箱@ex
    - Source 选 **Deploy from a branch**
    - Branch 选 `gh-pages`，目录 `/ (root)`，点 **Save**
    - 此时页面可能 404，正常，等第 6 步推送后生效。
-3. 生成 **Fine-grained Personal Access Token**（供 Edge Function 写数据文件）：
+3. 生成 **Fine-grained Personal Access Token**（供 Edge Function 写入内嵌数据的 `index.html`）：
    - GitHub 右上角头像 → **Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token**
    - Token name：`score-sync`
    - Expiration：建议 90 天或 1 年，并设日历提醒轮换（到期不会自动续期）
@@ -101,7 +101,7 @@ supabase functions deploy sync-scores
    - HTTP Headers：点 **Add secret key**（自动携带 service_role key，函数入口会校验）
 3. 点 **Create webhook**。
 
-> 同步函数收到事件后不使用请求体里的成绩，而是重新从数据库读取所有 `published` 考试与成绩，生成静态 JSON 后一次提交到 `gh-pages` 的 `data/` 目录；因此重复触发是安全的。
+> 同步函数收到事件后不使用请求体里的成绩，而是重新从数据库读取所有 `published` 考试与成绩，以 base64 内嵌进从 `main` 分支读取的 `web/index.html` 模板，一次提交更新 `gh-pages` 的 `index.html` 并删除旧 `data/*.json`；因此重复触发是安全的。
 
 ---
 
@@ -127,8 +127,8 @@ git remote add origin https://github.com/你的用户名/score-query.git
 git push -u origin main
 ```
 
-3. GitHub 仓库 **Actions** 页等待 `Deploy web to GitHub Pages` 运行成功（绿色对勾）。该工作流只更新页面文件，**不会删除 Edge Function 写入的 `data/`**。
-4. 访问 `https://你的用户名.github.io/score-query/`，应看到「学生查分」页面，点击「教师管理」出现登录框。
+3. GitHub 仓库 **Actions** 页运行的是 `CI`（仅做单元测试），**不写 `gh-pages` 分支**，避免覆盖 Edge Function 生成的内嵌数据页面。`gh-pages` 由 Edge Function 独占写入。
+4. 在 Supabase Dashboard → **Edge Functions → sync-scores → Logs** 或 Database → `sync_jobs` 确认同步成功后，访问 `https://你的用户名.github.io/score-query/`，应看到「学生查分」页面，点击「教师管理」出现登录框。
 
 > 若使用自定义域名：把 `CNAME` 文件放到 `gh-pages` 根目录（内容为你绑定的域名），并在仓库 Settings → Pages 绑定域名、勾选 Enforce HTTPS；工作流会保留 `CNAME`。
 
@@ -142,10 +142,11 @@ git push -u origin main
    - 预览中的「姓名」仅用于人工核对，**导入后姓名不入库**，数据库只保留加盐哈希与序号。
 4. 回到考试列表，点「发布」。
 5. 在教师页底部「同步状态」点「刷新同步状态」，等待显示 **同步成功**（含最近 commit SHA）。
-6. 等待 1–5 分钟 CDN 生效，再到 GitHub 仓库切到 `gh-pages` 分支检查：
-   - `data/manifest.json` 含刚发布的考试
-   - `data/records/<64位哈希>.json` 含 `student_seq` 与成绩，**搜索学生姓名应搜不到**
-7. 打开站点 **学生查分**，输入模板中的考号 `20260001` → 应展示考试名称、时间、科目、分数/满分、得分率、名次，以及「花名册序号」。
+6. 等待 1–5 分钟 CDN 生效，再到 GitHub 仓库切到 `gh-pages` 分支检查 `index.html`：
+   - 顶部 `const SCORE_PAYLOAD_B64 = "..."` 已由占位符替换为真实 base64 数据
+   - 解码后 `manifest.exams` 含刚发布的考试，`records` 按考号 SHA-256 存储 `student_seq` 与成绩
+   - **搜索学生姓名、明文考号应搜不到**；旧的 `data/*.json` 已被清理
+7. 打开站点 **学生查分**，页面提示「数据已随页面下载到本地」，输入模板中的考号 `20260001` → 应展示考试名称、时间、科目、分数/满分、得分率、名次以及「花名册序号」，并可点「下载成绩单 CSV」把该生成绩下载到本地。
 8. 再建一场同作用域（`2026级3班`）的考试并导入同一批姓名，确认同一学生**序号保持不变**。
 
 ---
@@ -160,10 +161,10 @@ git push -u origin main
 | Edge Function 报 401 unauthorized | Webhook 未选「Add secret key」，或密钥与 `SUPABASE_SERVICE_ROLE_KEY` 不一致 |
 | Edge Function 报 GitHub 403 | PAT 过期、权限不足或范围不包含目标仓库；重新生成 PAT 并更新 Secrets |
 | Edge Function 报 409 conflict | 并发提交冲突，同步租约会在 5 分钟后自动释放并重试；若持续失败检查 `sync_jobs.last_error` |
-| 页面 404 | Pages 未指向 `gh-pages` 分支，或 Actions 未成功；检查 Settings → Pages 与 Actions 日志 |
-| 发布后数据没更新 | GitHub Pages CDN 通常有 1–5 分钟延迟；前端已带时间戳参数避免浏览器缓存 |
+| 页面 404 | Pages 未指向 `gh-pages` 分支，或 Edge Function 尚未成功提交 `index.html`；检查 Settings → Pages 与 `sync_jobs.last_error` |
+| 发布后数据没更新 | GitHub Pages CDN 通常有 1–5 分钟延迟；浏览器按 Ctrl+F5 强制刷新，并检查 `sync_jobs` 是否为 `success` |
 | CSV 中文乱码 | 保存时选择 **CSV UTF-8（逗号分隔）**，不要选 ANSI |
-| 超过 400 个学生记录文件 | Edge Function 有上限保护；需把策略改为按考试分片 JSON，避免 GitHub API 速率限制 |
+| 超过 400 名学生 | Edge Function 有上限保护（单文件体积）；需把策略改为按考试分片，避免单页过大 |
 
 ---
 
@@ -174,4 +175,4 @@ git push -u origin main
 - [ ] 教师账号使用强密码；如开启多因素认证需在 Supabase Auth 配置
 - [ ] `exams.roster_scope` 一经使用不再修改，否则同一学生会获得新序号
 - [ ] 定期备份 Supabase 数据库；PAT 到期前轮换 Secrets
-- [ ] 知晓路线 A 的隐私边界：静态 JSON 可被枚举考号哈希探测，**序号不是匿名化**；若成绩属敏感个人信息，应把学生端查分改为服务端按考号精确返回单条记录（页面仍可托管在 GitHub Pages）
+- [ ] 知晓路线 A 的隐私边界：打开页面即一次性下载全部已发布成绩，任何人可本地解析并枚举考号哈希，**序号不是匿名化**；若成绩属敏感个人信息，应把学生端查分改为服务端按考号精确返回单条记录（页面仍可托管在 GitHub Pages）
