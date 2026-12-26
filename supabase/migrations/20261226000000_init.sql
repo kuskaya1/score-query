@@ -184,7 +184,7 @@ create or replace function public.name_to_seq(p_name text, p_scope_key text)
 returns integer
 language plpgsql
 security definer
-set search_path = public, pg_catalog
+set search_path = public, extensions, pg_catalog
 as $$
 declare
   v_norm text := public.normalize_name(p_name);
