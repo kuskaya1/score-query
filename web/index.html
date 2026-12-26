@@ -364,13 +364,24 @@ function detectColumns(header, rows, headerRow, subject, fullScore) {
 
 function locateHeaderRow(rows) {
   const limit = Math.min(rows.length, 30);
+  let nameFallback = -1;
   for (let i = 0; i < limit; i++) {
     const h = rows[i].map(normalizeHeaderCell);
     if (h.filter(Boolean).length < 2) continue;
     // 有考号类列即可认定为表头；姓名列、分数列名都可缺，后续再按数据推断
     if (matchColumn(h, COLUMN_ALIASES.exam_no) >= 0) return i;
+    // 仅有姓名列的成绩单：后续行须出现数值，避免把说明行当表头；
+    // 不要求姓名列本身有值（首行姓名为空也应进入校验并给出明确报错）
+    if (nameFallback < 0) {
+      const ni = matchColumn(h, COLUMN_ALIASES.name);
+      if (ni >= 0 && rows.slice(i + 1, i + 4).some((r) =>
+        r.some((c, ci) => ci !== ni && String(c ?? "").trim() !== "" &&
+          Number.isFinite(Number(String(c ?? "").trim()))))) {
+        nameFallback = i;
+      }
+    }
   }
-  return -1;
+  return nameFallback;
 }
 
 // 从多个工作表里自动挑最像成绩单的一张，并完成表头与列识别
@@ -383,12 +394,15 @@ function analyzeImportWorkbook(sheets, options = {}) {
     if (headerRow < 0) continue;
     const header = effectiveHeader(sheet.rows, headerRow);
     const detected = detectColumns(header, sheet.rows, headerRow, subject, fullScore);
+    // 无考号列的成绩单以姓名列统计有效数据行
+    const idCol = detected.columns.exam_no >= 0 ? detected.columns.exam_no : detected.columns.name;
     let dataRows = 0;
     for (let i = headerRow + 1; i < sheet.rows.length; i++) {
-      if (normalizeExamNo(sheet.rows[i][detected.columns.exam_no] ?? "")) dataRows++;
+      if (String(sheet.rows[i][idCol] ?? "").trim()) dataRows++;
     }
     let rankScore = 0;
     if (detected.columns.exam_no >= 0) rankScore += 100;
+    else if (detected.columns.name >= 0) rankScore += 70;
     if (detected.columns.name >= 0) rankScore += 25;
     if (detected.columns.score >= 0) rankScore += 40;
     rankScore += Math.min(dataRows, 60);
@@ -399,7 +413,7 @@ function analyzeImportWorkbook(sheets, options = {}) {
     });
   }
   if (!candidates.length) {
-    throw new Error("未识别成绩单：所有工作表前 30 行内都没有含「考号」的表头行");
+    throw new Error("未识别成绩单：所有工作表前 30 行内都没有含「考号」或「姓名」的表头行");
   }
   candidates.sort((a, b) => b.rankScore - a.rankScore);
   return { ...candidates[0], sheets: candidates.map((c) => c.sheetName) };
@@ -430,13 +444,16 @@ function rowsToImportData(input, fullScore, options = {}) {
   if (Number.isInteger(options.scoreColumn) && options.scoreColumn >= 0) {
     colIndex.score = options.scoreColumn;
   }
-  for (const required of ["exam_no", "score"]) {
-    if (colIndex[required] < 0) {
-      throw new Error(`缺少必需列：${COLUMN_ALIASES[required].join(" / ")}`);
-    }
+  if (colIndex.score < 0) {
+    throw new Error(`缺少必需列：${COLUMN_ALIASES.score.join(" / ")}`);
   }
   // 无姓名列的成绩单（只有考号 + 分数）：用考号充当姓名来生成固定花名册序号
   const useExamNoAsName = colIndex.name < 0;
+  // 无考号列的成绩单（只有姓名 + 分数）：考号留空，由数据库按姓名反查已登记的考号
+  const noExamNoColumn = colIndex.exam_no < 0;
+  if (noExamNoColumn && useExamNoAsName) {
+    throw new Error(`缺少必需列：${COLUMN_ALIASES.exam_no.join(" / ")} 或 ${COLUMN_ALIASES.name.join(" / ")}（至少需要姓名）`);
+  }
 
   const get = (cols, key) => (colIndex[key] >= 0 ? String(cols[colIndex[key]] ?? "").trim() : "");
   const errors = [];
@@ -448,16 +465,24 @@ function rowsToImportData(input, fullScore, options = {}) {
     const lineNo = i + 1;
     const examNo = normalizeExamNo(get(cols, "exam_no"));
     const name = useExamNoAsName ? examNo : normalizeName(get(cols, "name"));
-    // 报告末尾的合计/制表人等说明行通常是空行，直接跳过
-    if (!examNo && !name) continue;
+    // 报告末尾的合计/制表人等说明行通常是空行，直接跳过；
+    // 无考号列时姓名为空必须报错，否则该行会被静默丢弃
+    if (!examNo && !name && !noExamNoColumn) continue;
     const scoreRaw = get(cols, "score").replace(/[，,\s]/g, "");
     const rankRaw = get(cols, "rank").replace(/[，,\s]/g, "");
 
-    if (!examNo) errors.push(`第 ${lineNo} 行：考号为空（若为合计/说明行请从报告中删除）`);
-    else if (seen.has(examNo)) errors.push(`第 ${lineNo} 行：考号 ${examNo} 重复`);
-    else seen.add(examNo);
+    // 有考号列按考号去重；无考号列按姓名去重（数据库反查后同一考号仍会去重）
+    const dedupeKey = noExamNoColumn ? "N:" + name : "E:" + examNo;
+    if (seen.has(dedupeKey)) {
+      errors.push(`第 ${lineNo} 行：${noExamNoColumn ? "姓名" : "考号"} ${noExamNoColumn ? name : examNo} 重复`);
+    } else seen.add(dedupeKey);
 
-    if (!useExamNoAsName && !name) errors.push(`第 ${lineNo} 行：姓名为空`);
+    if (!useExamNoAsName && !name) {
+      errors.push(`第 ${lineNo} 行：姓名为空${noExamNoColumn ? "（无考号列时无法反查考号）" : ""}`);
+    }
+    if (!examNo && !noExamNoColumn) {
+      errors.push(`第 ${lineNo} 行：考号为空（若为合计/说明行请从报告中删除）`);
+    }
     // 防 CSV / Excel 公式注入
     if (/^[=+\-@]/.test(examNo) || /^[=+\-@]/.test(name)) {
       errors.push(`第 ${lineNo} 行：包含公式注入特征字符`);
@@ -904,14 +929,17 @@ function renderWorkspace(container, session) {
         renderPreview();
       });
 
+      const noExamNo = state.columns.exam_no < 0;
       const colsInfo = [
-        `考号 ${colIndexToLetters(state.columns.exam_no)}`,
+        noExamNo ? "考号 无（按姓名反查）" : `考号 ${colIndexToLetters(state.columns.exam_no)}`,
         state.columns.name >= 0 ? `姓名 ${colIndexToLetters(state.columns.name)}` : "姓名 无",
         `分数 ${auto >= 0 ? colIndexToLetters(auto) : "未识别"}`,
       ].join(" · ");
       const nameNote = state.columns.name < 0
         ? "\n该成绩单没有姓名列，将用考号生成跨考试固定的花名册序号。"
-        : "";
+        : noExamNo
+          ? "\n该成绩单没有考号列，导入时由数据库按姓名反查已登记的考号；首次使用需先导入一份含考号列且包含这些学生的成绩单。"
+          : "";
       preview.appendChild(
         el("div", { className: "alert info" },
           `已自动识别工作表「${state.sheetName}」：表头第 ${state.headerRow + 1} 行，${state.dataRows} 行数据（${colsInfo}）。` +
@@ -944,7 +972,7 @@ function renderWorkspace(container, session) {
           { className: errors.length ? "alert error" : "alert success" },
           errors.length
             ? `发现 ${result.errors.length} 处校验错误（显示前 10 条），请修正后再导入：\n${errors.join("\n")}`
-            : `校验通过，共 ${result.data.length} 条成绩。导入时${state.columns.name < 0 ? "考号" : "姓名"}将在数据库内转换为「${FIXED_CLASS}」的固定花名册序号。`
+            : `校验通过，共 ${result.data.length} 条成绩。${noExamNo ? "考号将按姓名反查补全；" : ""}导入时${state.columns.name < 0 ? "考号" : "姓名"}将在数据库内转换为「${FIXED_CLASS}」的固定花名册序号。`
         )
       );
       if (!errors.length) {
@@ -952,7 +980,7 @@ function renderWorkspace(container, session) {
           el(
             "tr",
             {},
-            el("td", { text: r.exam_no }),
+            el("td", { text: r.exam_no || "（按姓名补全）" }),
             el("td", { text: r.name }),
             el("td", { className: "num", text: String(r.score) }),
             el("td", { className: "num", text: r.rank ?? "-" })
@@ -1026,7 +1054,7 @@ function renderWorkspace(container, session) {
         ),
         el("div", { className: "actions" }, el("button", { className: "btn ghost", type: "button", onClick: downloadTemplate }, "下载 CSV 模板")),
         el("label", { className: "field" }, el("span", { text: "选择成绩文件（Excel .xlsx 成绩单 / CSV）" }), fileInput),
-        el("p", { className: "hint" }, "直接选 Excel 成绩单即可，无需整理：自动挑选最像成绩单的工作表，在前 30 行内定位表头，兼容考号/学号/准考证号、有无姓名列、多科成绩单（按本场考试科目选列），并按数值分布兜底推断分数列；标题、制表说明、合并表头、空行会自动跳过。识别不准时可在下方手动指定分数列。CSV 支持 UTF-8 与 Excel ANSI(GBK)；旧版 .xls 请先另存为 .xlsx。"),
+        el("p", { className: "hint" }, "直接选 Excel 成绩单即可，无需整理：自动挑选最像成绩单的工作表，在前 30 行内定位表头，兼容考号/学号/准考证号、有无姓名列、多科成绩单（按本场考试科目选列），并按数值分布兜底推断分数列；标题、制表说明、合并表头、空行会自动跳过。成绩单也可以只有姓名列、没有考号列：导入时按姓名反查已登记的考号，但需先导入过一份含考号列且包含这些学生的成绩单来建立映射。识别不准时可在下方手动指定分数列。CSV 支持 UTF-8 与 Excel ANSI(GBK)；旧版 .xls 请先另存为 .xlsx。"),
         preview,
         el("div", { className: "actions" }, importBtn)
       )
