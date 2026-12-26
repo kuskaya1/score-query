@@ -1,0 +1,807 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>成绩查询系统</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">成绩查询系统</div>
+      <nav class="nav">
+        <a href="#/student" data-route="student">学生查分</a>
+        <a href="#/teacher" data-route="teacher">教师管理</a>
+      </nav>
+    </div>
+  </header>
+  <main id="app" class="container"></main>
+  <footer class="footer">成绩数据仅按考号与花名册序号展示，不含学生姓名。</footer>
+
+  <script type="module">
+// ============================================================================
+// 部署前只需修改下面两行：填入你的 Supabase 项目 URL 与 anon public key
+// 注意：service_role key 绝不能填在这里！
+// ============================================================================
+const SUPABASE_URL = "https://bozeuaxbuqcpwwoctakg.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_jf2Lbf1xNuurU-lzb0dn8w_xfx1PylQ";
+const DATA_BASE = "./data";
+
+// ===== web/js/csv.js =====
+// CSV 解析与标准化工具（零外部依赖）
+
+function normalizeName(raw) {
+  return String(raw ?? "").normalize("NFKC").trim().replace(/\s+/g, "");
+}
+
+function normalizeExamNo(raw) {
+  return String(raw ?? "").normalize("NFKC").trim().replace(/\s+/g, "").toUpperCase();
+}
+
+async function sha256Hex(text) {
+  const bytes = new TextEncoder().encode(text);
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  return Array.from(new Uint8Array(digest))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+// 解析 RFC4180 CSV，支持引号转义、CRLF/LF 与 UTF-8 BOM
+function parseCsv(text) {
+  const src = text.replace(/^\uFEFF/, "");
+  const rows = [];
+  let row = [];
+  let field = "";
+  let inQuotes = false;
+
+  for (let i = 0; i < src.length; i++) {
+    const ch = src[i];
+    if (inQuotes) {
+      if (ch === '"') {
+        if (src[i + 1] === '"') {
+          field += '"';
+          i++;
+        } else {
+          inQuotes = false;
+        }
+      } else {
+        field += ch;
+      }
+    } else if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === ",") {
+      row.push(field);
+      field = "";
+    } else if (ch === "\r" || ch === "\n") {
+      if (ch === "\r" && src[i + 1] === "\n") i++;
+      row.push(field);
+      field = "";
+      if (row.some((c) => c.trim() !== "")) rows.push(row);
+      row = [];
+    } else {
+      field += ch;
+    }
+  }
+  if (field !== "" || row.length > 0) {
+    row.push(field);
+    if (row.some((c) => c.trim() !== "")) rows.push(row);
+  }
+  if (inQuotes) throw new Error("CSV 引号未闭合，请检查文件格式");
+  return rows;
+}
+
+const COLUMN_ALIASES = {
+  exam_no: ["考号", "学号", "准考证号", "exam_no", "examno"],
+  name: ["姓名", "学生姓名", "name", "student_name"],
+  score: ["分数", "成绩", "得分", "score"],
+  class_name: ["班级", "班", "class", "class_name"],
+  rank: ["名次", "排名", "rank"],
+  remark: ["备注", "remark"],
+};
+
+// 把 CSV 行映射为导入 RPC 需要的对象数组，并返回校验错误
+function rowsToImportData(rows, fullScore) {
+  if (rows.length < 2) throw new Error("CSV 至少需要表头和一行成绩");
+
+  const header = rows[0].map((h) => String(h).trim().toLowerCase());
+  const colIndex = {};
+  for (const [key, aliases] of Object.entries(COLUMN_ALIASES)) {
+    colIndex[key] = header.findIndex((h) => aliases.includes(h));
+  }
+  for (const required of ["exam_no", "name", "score"]) {
+    if (colIndex[required] < 0) {
+      throw new Error(`缺少必需列：${COLUMN_ALIASES[required].join(" / ")}`);
+    }
+  }
+
+  const get = (cols, key) => (colIndex[key] >= 0 ? String(cols[colIndex[key]] ?? "").trim() : "");
+  const errors = [];
+  const seen = new Set();
+  const data = [];
+
+  for (let i = 1; i < rows.length; i++) {
+    const cols = rows[i];
+    const lineNo = i + 1;
+    const examNo = normalizeExamNo(get(cols, "exam_no"));
+    const name = normalizeName(get(cols, "name"));
+    const scoreRaw = get(cols, "score").replace(/[，,\s]/g, "");
+    const rankRaw = get(cols, "rank").replace(/[，,\s]/g, "");
+
+    if (!examNo) errors.push(`第 ${lineNo} 行：考号为空`);
+    else if (seen.has(examNo)) errors.push(`第 ${lineNo} 行：考号 ${examNo} 重复`);
+    else seen.add(examNo);
+
+    if (!name) errors.push(`第 ${lineNo} 行：姓名为空`);
+    // 防 CSV 公式注入
+    if (/^[=+\-@]/.test(examNo) || /^[=+\-@]/.test(name)) {
+      errors.push(`第 ${lineNo} 行：包含公式注入特征字符`);
+    }
+
+    const score = Number(scoreRaw);
+    if (!Number.isFinite(score) || score < 0 || score > Number(fullScore)) {
+      errors.push(`第 ${lineNo} 行：分数需在 0 ~ ${fullScore} 之间`);
+    }
+    const rank = rankRaw === "" ? null : Number(rankRaw);
+    if (rank !== null && (!Number.isInteger(rank) || rank <= 0)) {
+      errors.push(`第 ${lineNo} 行：名次需为正整数`);
+    }
+
+    data.push({
+      exam_no: examNo,
+      name,
+      score: Number.isFinite(score) ? score : null,
+      class_name: get(cols, "class_name") || null,
+      rank,
+      remark: get(cols, "remark") || null,
+    });
+  }
+
+  return { data, errors };
+}
+
+function buildCsvTemplate() {
+  return "\uFEFF考号,姓名,分数,班级,名次,备注\n20260001,张三,88,1班,1,\n20260002,李四,92,1班,2,\n";
+}
+
+// ===== web/js/dom.js =====
+// 安全的 DOM 构建工具：所有用户数据均通过 textContent 写入，杜绝 XSS
+function el(tag, props = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [key, value] of Object.entries(props ?? {})) {
+    if (value === null || value === undefined || value === false) continue;
+    if (key === "className") node.className = value;
+    else if (key === "text") node.textContent = String(value);
+    else if (key === "value") node.value = value;
+    else if (key === "checked") node.checked = Boolean(value);
+    else if (key === "disabled") node.disabled = Boolean(value);
+    else if (key.startsWith("on") && typeof value === "function") {
+      node.addEventListener(key.slice(2).toLowerCase(), value);
+    } else node.setAttribute(key, String(value));
+  }
+  const append = (child) => {
+    if (child === null || child === undefined || child === false) return;
+    if (Array.isArray(child)) child.forEach(append);
+    else if (child instanceof Node) node.appendChild(child);
+    else node.appendChild(document.createTextNode(String(child)));
+  };
+  children.forEach(append);
+  return node;
+}
+
+function formatTime(iso) {
+  if (!iso) return "-";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return String(iso);
+  // 统一按北京时间展示
+  return new Intl.DateTimeFormat("zh-CN", {
+    timeZone: "Asia/Shanghai",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).format(d);
+}
+
+function statusText(status) {
+  return { draft: "草稿（未发布）", published: "已发布", archived: "已撤回" }[status] || status;
+}
+
+// ===== web/js/api.js =====
+// Supabase Auth + PostgREST 轻量封装（零第三方依赖，仅使用浏览器公开 anon key）
+
+const SESSION_KEY = "score_system_session";
+
+function headers(extra = {}) {
+  return {
+    apikey: SUPABASE_ANON_KEY,
+    "Content-Type": "application/json",
+    ...extra,
+  };
+}
+
+function getSession() {
+  try {
+    const raw = localStorage.getItem(SESSION_KEY);
+    if (!raw) return null;
+    const session = JSON.parse(raw);
+    const exp = Number(session.expires_at ?? 0);
+    if (exp && exp * 1000 < Date.now() + 60_000) {
+      localStorage.removeItem(SESSION_KEY);
+      return null;
+    }
+    return session;
+  } catch {
+    localStorage.removeItem(SESSION_KEY);
+    return null;
+  }
+}
+
+async function signIn(email, password) {
+  const res = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=password`, {
+    method: "POST",
+    headers: headers(),
+    body: JSON.stringify({ email, password }),
+  });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(body.error_description || body.msg || `登录失败（${res.status}）`);
+  const session = {
+    access_token: body.access_token,
+    expires_at: body.expires_at,
+    email: body.user?.email || email,
+  };
+  localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+  return session;
+}
+
+async function signOut() {
+  const session = getSession();
+  if (session?.access_token) {
+    await fetch(`${SUPABASE_URL}/auth/v1/logout`, {
+      method: "POST",
+      headers: headers({ Authorization: `Bearer ${session.access_token}` }),
+    }).catch(() => {});
+  }
+  localStorage.removeItem(SESSION_KEY);
+}
+
+async function authRequest(path, { method = "GET", body } = {}) {
+  const session = getSession();
+  if (!session) throw new Error("登录状态已失效，请重新登录");
+  const res = await fetch(`${SUPABASE_URL}${path}`, {
+    method,
+    headers: headers({ Authorization: `Bearer ${session.access_token}` }),
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    if (res.status === 401) {
+      localStorage.removeItem(SESSION_KEY);
+      throw new Error("登录已过期，请重新登录");
+    }
+    throw new Error(data.message || data.error_description || `请求失败（${res.status}）`);
+  }
+  return data;
+}
+
+function listExams() {
+  return authRequest("/rest/v1/exams?select=*&order=exam_time.desc");
+}
+
+function createExam(payload) {
+  return authRequest("/rest/v1/exams", { method: "POST", body: payload });
+}
+
+function importScores(examId, rows) {
+  return authRequest("/rest/v1/rpc/import_scores", {
+    method: "POST",
+    body: { p_exam_id: examId, p_rows: rows },
+  });
+}
+
+function setExamStatus(examId, action) {
+  return authRequest("/rest/v1/rpc/set_exam_status", {
+    method: "POST",
+    body: { p_exam_id: examId, p_action: action },
+  });
+}
+
+function getSyncJob() {
+  return authRequest("/rest/v1/sync_jobs?id=eq.1&select=status,last_error,commit_sha,updated_at");
+}
+
+// ===== web/js/student.js =====
+// 学生端：输入考号 → 本地计算 SHA-256 → 拉取对应的静态成绩文件
+
+function renderStudent(container) {
+  const noInput = el("input", {
+    className: "input",
+    type: "text",
+    placeholder: "请输入考号，如 20260001",
+    maxlength: "40",
+    autocomplete: "off",
+    inputmode: "text",
+  });
+  const examSelect = el("select", { className: "select" }, el("option", { value: "" }, "全部考试"));
+  const resultBox = el("div", { className: "result-box" });
+  const hint = el("p", { className: "hint" }, "成绩由学校发布，更新后可能有数分钟缓存延迟。");
+
+  const card = el(
+    "section",
+    { className: "card" },
+    el("h2", { className: "card-title" }, "考号查分"),
+    el("p", { className: "sub" }, "输入考号查询各科成绩，结果按花名册序号展示，不含姓名。"),
+    el(
+      "form",
+      { className: "form-row" },
+      el("label", { className: "field" }, el("span", { text: "考号" }), noInput),
+      el("label", { className: "field narrow" }, el("span", { text: "筛选考试" }), examSelect),
+      el("button", { className: "btn primary", type: "submit" }, "查询成绩")
+    ),
+    hint,
+    resultBox
+  );
+  container.replaceChildren(card);
+
+  // 加载已发布考试索引
+  fetch(`${DATA_BASE}/manifest.json?t=${Date.now()}`, { cache: "no-store" })
+    .then((r) => (r.ok ? r.json() : Promise.reject(new Error("暂无已发布的考试数据"))))
+    .then((manifest) => {
+      for (const exam of manifest.exams ?? []) {
+        examSelect.appendChild(
+          el(
+            "option",
+            { value: exam.id },
+            `${exam.exam_name} · ${exam.subject}（${formatTime(exam.exam_time)}）`
+          )
+        );
+      }
+    })
+    .catch((err) => {
+      hint.textContent = `考试列表加载失败：${err.message}`;
+    });
+
+  card.querySelector("form").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const examNo = normalizeExamNo(noInput.value);
+    const selectedExam = examSelect.value;
+    resultBox.replaceChildren();
+
+    if (!examNo) {
+      resultBox.appendChild(el("div", { className: "alert warn" }, "请输入考号"));
+      noInput.focus();
+      return;
+    }
+
+    resultBox.appendChild(el("div", { className: "alert info" }, "正在查询…"));
+    try {
+      const digest = await sha256Hex(examNo);
+      const res = await fetch(`${DATA_BASE}/records/${digest}.json?v=${Date.now()}`, {
+        cache: "no-store",
+      });
+      if (res.status === 404) {
+        resultBox.replaceChildren(
+          el("div", { className: "alert warn" }, "未查询到该考号对应的成绩，请核对考号或稍后再试。")
+        );
+        return;
+      }
+      if (!res.ok) throw new Error(`加载成绩失败（${res.status}）`);
+      const record = await res.json();
+      const rows = (record.records ?? []).filter((r) => !selectedExam || r.exam_id === selectedExam);
+
+      if (rows.length === 0) {
+        resultBox.replaceChildren(el("div", { className: "alert warn" }, "该考号在此筛选条件下暂无成绩。"));
+        return;
+      }
+
+      const tableBody = el("tbody");
+      for (const r of rows) {
+        const ratio = Number(r.full_score) > 0 ? (Number(r.score) / Number(r.full_score)) * 100 : 0;
+        tableBody.appendChild(
+          el(
+            "tr",
+            {},
+            el("td", {}, el("strong", { text: r.exam_name }), el("div", { className: "cell-sub", text: formatTime(r.exam_time) })),
+            el("td", { text: r.subject }),
+            el("td", { text: r.class_name || "-" }),
+            el("td", { className: "num", text: `${r.score} / ${r.full_score}` }),
+            el("td", { className: "num", text: ratio.toFixed(1) + "%" }),
+            el("td", { className: "num", text: r.rank ? `第 ${r.rank} 名` : "-" }),
+            el("td", { text: r.remark || "-" })
+          )
+        );
+      }
+
+      resultBox.replaceChildren(
+        el(
+          "div",
+          { className: "profile" },
+          el("span", { className: "badge" }, `花名册序号 ${record.student_seq}`),
+          el("span", { className: "muted" }, `作用域：${record.roster_scope || "-"}`),
+          el("span", { className: "muted" }, `共 ${rows.length} 条成绩`)
+        ),
+        el(
+          "div",
+          { className: "table-wrap" },
+          el(
+            "table",
+            {},
+            el(
+              "thead",
+              {},
+              el(
+                "tr",
+                {},
+                ...["考试名称 / 时间", "科目", "班级", "分数 / 满分", "得分率", "名次", "备注"].map((h) =>
+                  el("th", { text: h })
+                )
+              )
+            ),
+            tableBody
+          )
+        )
+      );
+    } catch (err) {
+      resultBox.replaceChildren(el("div", { className: "alert error" }, err.message));
+    }
+  });
+}
+
+// ===== web/js/teacher.js =====
+// 教师端：登录、创建考试、CSV 上传预览与导入（姓名在数据库内转为花名册序号）、发布/撤回
+const api = { signIn, signOut, getSession, listExams, createExam, importScores, setExamStatus, getSyncJob };
+
+function downloadTemplate() {
+  const blob = new Blob([buildCsvTemplate()], { type: "text/csv;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = el("a", { href: url, download: "成绩导入模板.csv" });
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function renderLogin(container, onLogin) {
+  const email = el("input", { className: "input", type: "email", required: "required", placeholder: "教师邮箱" });
+  const password = el("input", { className: "input", type: "password", required: "required", placeholder: "密码" });
+  const errBox = el("div", { className: "alert error", style: "display:none" });
+
+  const form = el(
+    "form",
+    { className: "stack" },
+    el("label", { className: "field" }, el("span", { text: "邮箱" }), email),
+    el("label", { className: "field" }, el("span", { text: "密码" }), password),
+    errBox,
+    el("button", { className: "btn primary", type: "submit" }, "登录教师端")
+  );
+
+  form.addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    errBox.style.display = "none";
+    try {
+      const session = await api.signIn(email.value.trim(), password.value);
+      onLogin(session);
+    } catch (err) {
+      errBox.textContent = err.message;
+      errBox.style.display = "block";
+    }
+  });
+
+  container.replaceChildren(
+    el(
+      "section",
+      { className: "card narrow-card" },
+      el("h2", { className: "card-title" }, "教师登录"),
+      el("p", { className: "sub" }, "仅拥有教师角色的账号可上传与发布成绩。"),
+      form
+    )
+  );
+}
+
+function renderTeacher(container) {
+  const session = api.getSession();
+  if (!session) {
+    renderLogin(container, () => renderTeacher(container));
+    return;
+  }
+  renderWorkspace(container, session);
+}
+
+function renderWorkspace(container, session) {
+  const notice = el("div", { className: "notice", style: "display:none" });
+  const examList = el("div", { className: "stack" });
+  const importArea = el("div", { className: "import-area" });
+
+  const nameInput = el("input", { className: "input", placeholder: "如：2026 秋季学期期中考试" });
+  const timeInput = el("input", { className: "input", type: "datetime-local" });
+  const subjectInput = el("input", { className: "input", placeholder: "如：数学" });
+  const semesterInput = el("input", { className: "input", placeholder: "如：2026 秋季" });
+  const gradeInput = el("input", { className: "input", placeholder: "如：高一" });
+  const scopeInput = el("input", { className: "input", placeholder: "如：2026级3班（跨考试固定序号的作用域）" });
+  const fullScoreInput = el("input", { className: "input", type: "number", step: "0.5", min: "1", value: "100" });
+
+  const createForm = el(
+    "form",
+    { className: "grid-form" },
+    el("label", { className: "field" }, el("span", { text: "考试名称 *" }), nameInput),
+    el("label", { className: "field" }, el("span", { text: "考试时间 *" }), timeInput),
+    el("label", { className: "field" }, el("span", { text: "科目 *" }), subjectInput),
+    el("label", { className: "field" }, el("span", { text: "满分 *" }), fullScoreInput),
+    el("label", { className: "field" }, el("span", { text: "学期" }), semesterInput),
+    el("label", { className: "field" }, el("span", { text: "年级" }), gradeInput),
+    el("label", { className: "field full" }, el("span", { text: "花名册作用域 *" }), scopeInput),
+    el("div", { className: "full" }, el("button", { className: "btn primary", type: "submit" }, "创建考试（草稿）"))
+  );
+
+  const syncBox = el("div", { className: "sync-box" });
+
+  function showNotice(message, kind = "info") {
+    notice.className = `notice ${kind}`;
+    notice.textContent = message;
+    notice.style.display = "block";
+  }
+
+  function renderImportPanel(exam) {
+    const fileInput = el("input", { className: "input", type: "file", accept: ".csv,text/csv" });
+    const preview = el("div", { className: "stack" });
+    let parsed = null;
+
+    fileInput.addEventListener("change", async () => {
+      parsed = null;
+      preview.replaceChildren();
+      const file = fileInput.files?.[0];
+      if (!file) return;
+      try {
+        const text = await file.text();
+        const result = rowsToImportData(parseCsv(text), exam.full_score);
+        parsed = result.data;
+        const errors = result.errors.slice(0, 10);
+        preview.appendChild(
+          el(
+            "div",
+            { className: errors.length ? "alert error" : "alert success" },
+            errors.length
+              ? `发现 ${result.errors.length} 处校验错误（显示前 10 条），请修正后再导入：\n${errors.join("\n")}`
+              : `校验通过，共 ${result.data.length} 条成绩。导入时姓名将在数据库内转换为「${exam.roster_scope}」的固定花名册序号。`
+          )
+        );
+        if (!errors.length) {
+          const rows = result.data.slice(0, 10).map((r) =>
+            el(
+              "tr",
+              {},
+              el("td", { text: r.exam_no }),
+              el("td", { text: r.name }),
+              el("td", { className: "num", text: String(r.score) }),
+              el("td", { text: r.class_name || "-" }),
+              el("td", { className: "num", text: r.rank ?? "-" })
+            )
+          );
+          preview.appendChild(
+            el(
+              "div",
+              { className: "table-wrap" },
+              el(
+                "table",
+                {},
+                el("thead", {}, el("tr", {}, ...["考号", "姓名（不入库）", "分数", "班级", "名次"].map((h) => el("th", { text: h })))),
+                el("tbody", {}, ...rows)
+              )
+            )
+          );
+          preview.appendChild(
+            el(
+              "p",
+              { className: "hint" },
+              result.data.length > 10 ? `仅预览前 10 行，导入将处理全部 ${result.data.length} 行。` : ""
+            )
+          );
+        }
+      } catch (err) {
+        preview.appendChild(el("div", { className: "alert error" }, err.message));
+      }
+    });
+
+    const importBtn = el("button", { className: "btn primary", type: "button" }, "确认导入成绩");
+    importBtn.addEventListener("click", async () => {
+      if (!parsed) {
+        showNotice("请先选择并通过校验的 CSV 文件", "warn");
+        return;
+      }
+      importBtn.disabled = true;
+      try {
+        const res = await api.importScores(exam.id, parsed);
+        showNotice(
+          `成功导入 ${res.imported} 条成绩（版本 v${res.version}）。考试已回到草稿态，请点击「发布」同步到 GitHub Pages。`,
+          "success"
+        );
+        importArea.replaceChildren();
+        await refreshExams();
+      } catch (err) {
+        showNotice(err.message, "error");
+      } finally {
+        importBtn.disabled = false;
+      }
+    });
+
+    importArea.replaceChildren(
+      el(
+        "section",
+        { className: "card" },
+        el(
+          "div",
+          { className: "card-head" },
+          el("h2", { className: "card-title" }, `导入成绩：${exam.exam_name}`),
+          el("button", { className: "btn ghost", type: "button", onClick: () => importArea.replaceChildren() }, "取消")
+        ),
+        el("div", { className: "actions" }, el("button", { className: "btn ghost", type: "button", onClick: downloadTemplate }, "下载 CSV 模板")),
+        el("label", { className: "field" }, el("span", { text: "选择 CSV 文件（UTF-8）" }), fileInput),
+        preview,
+        el("div", { className: "actions" }, importBtn)
+      )
+    );
+    importArea.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
+
+  async function refreshExams() {
+    examList.replaceChildren(el("div", { className: "alert info" }, "正在加载考试列表…"));
+    try {
+      const exams = await api.listExams();
+      examList.replaceChildren();
+      if (exams.length === 0) {
+        examList.appendChild(el("p", { className: "hint" }, "暂无考试，请先在下方创建。"));
+        return;
+      }
+      for (const exam of exams) {
+        const statusBadge = el("span", { className: `badge ${exam.publish_status}` }, statusText(exam.publish_status));
+        const actions = [
+          el("button", { className: "btn small", type: "button", onClick: () => renderImportPanel(exam) }, "导入成绩"),
+        ];
+        if (exam.publish_status !== "published") {
+          actions.push(
+            el("button", {
+              className: "btn small primary",
+              type: "button",
+              onClick: async () => {
+                try {
+                  await api.setExamStatus(exam.id, "publish");
+                  showNotice(`已发布「${exam.exam_name}」，Edge Function 将同步数据，约 1–5 分钟生效。`, "success");
+                  await refreshExams();
+                } catch (err) {
+                  showNotice(err.message, "error");
+                }
+              },
+            }, "发布")
+          );
+        } else {
+          actions.push(
+            el("button", {
+              className: "btn small ghost",
+              type: "button",
+              onClick: async () => {
+                try {
+                  await api.setExamStatus(exam.id, "archive");
+                  showNotice(`已撤回「${exam.exam_name}」，静态数据将同步移除。`, "info");
+                  await refreshExams();
+                } catch (err) {
+                  showNotice(err.message, "error");
+                }
+              },
+            }, "撤回")
+          );
+        }
+        examList.appendChild(
+          el(
+            "div",
+            { className: "exam-item" },
+            el(
+              "div",
+              { className: "exam-meta" },
+              el("strong", { text: exam.exam_name }),
+              statusBadge,
+              el("div", { className: "cell-sub" }, `${exam.subject} · ${formatTime(exam.exam_time)} · 满分 ${exam.full_score} · v${exam.version} · 作用域 ${exam.roster_scope}`)
+            ),
+            el("div", { className: "actions" }, ...actions)
+          )
+        );
+      }
+    } catch (err) {
+      showNotice(err.message, "error");
+      if (err.message.includes("登录")) renderTeacher(container);
+    }
+  }
+
+  async function refreshSync() {
+    syncBox.textContent = "同步状态加载中…";
+    try {
+      const jobs = await api.getSyncJob();
+      const job = jobs[0];
+      if (!job) {
+        syncBox.textContent = "暂无同步记录";
+        return;
+      }
+      const map = { idle: "待同步", running: "同步中", success: "同步成功", failed: "同步失败" };
+      syncBox.replaceChildren(
+        el("p", {}, `状态：${map[job.status] || job.status} · 更新于 ${formatTime(job.updated_at)}`),
+        job.commit_sha ? el("p", { className: "muted" }, `最近提交：${job.commit_sha.slice(0, 8)}`) : null,
+        job.last_error ? el("p", { className: "alert error" }, `错误：${job.last_error}`) : null
+      );
+    } catch (err) {
+      syncBox.textContent = `状态读取失败：${err.message}`;
+    }
+  }
+
+  createForm.addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    if (!timeInput.value) {
+      showNotice("请选择考试时间", "warn");
+      return;
+    }
+    try {
+      await api.createExam({
+        exam_name: nameInput.value.trim(),
+        exam_time: new Date(timeInput.value).toISOString(),
+        subject: subjectInput.value.trim(),
+        semester: semesterInput.value.trim() || null,
+        grade: gradeInput.value.trim() || null,
+        roster_scope: scopeInput.value.trim(),
+        full_score: Number(fullScoreInput.value),
+      });
+      showNotice("考试创建成功（草稿态），现在可以导入成绩。", "success");
+      createForm.reset();
+      fullScoreInput.value = "100";
+      await refreshExams();
+    } catch (err) {
+      showNotice(err.message, "error");
+    }
+  });
+
+  container.replaceChildren(
+    el(
+      "section",
+      { className: "card" },
+      el(
+        "div",
+        { className: "card-head" },
+        el("h2", { className: "card-title" }, "教师工作台"),
+        el("span", { className: "muted", text: session.email }),
+        el("button", { className: "btn ghost small", type: "button", onClick: async () => {
+          await api.signOut();
+          renderTeacher(container);
+        } }, "退出")
+      ),
+      notice,
+      el("h3", { className: "section-title" }, "考试列表"),
+      examList,
+      el("h3", { className: "section-title" }, "新建考试"),
+      createForm,
+      el("h3", { className: "section-title" }, "同步状态"),
+      syncBox,
+      el("button", { className: "btn ghost small", type: "button", onClick: refreshSync }, "刷新同步状态")
+    ),
+    importArea
+  );
+
+  refreshExams();
+  refreshSync();
+}
+
+// ===== web/js/app.js =====
+const app = document.getElementById("app");
+
+function route() {
+  const isTeacher = location.hash.startsWith("#/teacher");
+  document.querySelectorAll(".nav a").forEach((a) => {
+    a.classList.toggle("active", a.dataset.route === (isTeacher ? "teacher" : "student"));
+  });
+  if (isTeacher) renderTeacher(app);
+  else renderStudent(app);
+}
+
+window.addEventListener("hashchange", route);
+route();
+  </script>
+</body>
+</html>
