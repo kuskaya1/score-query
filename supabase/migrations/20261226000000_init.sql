@@ -85,10 +85,16 @@ create table if not exists public.student_roster (
   scope_key text not null,
   name_hash text not null,
   seq integer not null check (seq > 0),
+  -- 姓名对应的考号：含考号列的成绩单导入时登记，供「仅姓名」成绩单反查
+  exam_no text,
   created_at timestamptz not null default now(),
   constraint uq_roster_name unique (scope_key, name_hash),
   constraint uq_roster_seq unique (scope_key, seq)
 );
+
+create unique index if not exists uq_roster_exam_no
+  on public.student_roster (scope_key, exam_no)
+  where exam_no is not null and exam_no <> '';
 
 create index if not exists idx_roster_scope on public.student_roster (scope_key);
 
@@ -223,9 +229,120 @@ begin
 end;
 $$;
 
+-- 只查不建：按姓名哈希返回权威名单中已登记的序号与考号，未登记返回空行
+create or replace function public.lookup_roster(p_name text, p_scope_key text)
+returns table(student_seq integer, exam_no text)
+language sql
+stable
+security definer
+set search_path = public, extensions, pg_catalog
+as $$
+  select r.seq, r.exam_no
+    from public.student_roster r
+   where r.scope_key = p_scope_key
+     and r.name_hash = encode(
+       digest(public.roster_salt() || '|' || p_scope_key || '|' || public.normalize_name(p_name), 'sha256'),
+       'hex');
+$$;
+
+-- 姓名 → 考号（基于 lookup_roster；导入成绩单时改由 import_scores 直接调用 lookup_roster）
+create or replace function public.resolve_exam_no(p_name text, p_scope_key text)
+returns text
+language plpgsql
+security definer
+set search_path = public, pg_catalog
+as $$
+declare
+  v_no text;
+begin
+  select exam_no into v_no from public.lookup_roster(p_name, p_scope_key);
+  if coalesce(v_no, '') = '' then
+    raise exception '姓名「%」不在名单内，请先通过 import_roster 登记对应关系', p_name;
+  end if;
+  return v_no;
+end;
+$$;
+
+-- 教师批量登记「姓名 ↔ 考号」权威名单；成绩单导入时会自动校验并沿用此映射
+create or replace function public.import_roster(
+  p_scope_key text,
+  p_rows jsonb,
+  p_overwrite boolean default false
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, pg_catalog
+as $$
+declare
+  v_row jsonb;
+  v_name text;
+  v_no text;
+  v_seq integer;
+  v_prev text;
+  v_count integer := 0;
+  v_seen jsonb := '{}'::jsonb;
+begin
+  if not public.is_teacher() then
+    raise exception '仅教师可导入花名册';
+  end if;
+  if coalesce(trim(p_scope_key), '') = '' then
+    raise exception '花名册作用域不能为空';
+  end if;
+  if jsonb_typeof(p_rows) <> 'array' or jsonb_array_length(p_rows) = 0 then
+    raise exception '名单为空';
+  end if;
+  if jsonb_array_length(p_rows) > 5000 then
+    raise exception '单次导入不能超过 5000 行';
+  end if;
+
+  for v_row in select * from jsonb_array_elements(p_rows)
+  loop
+    v_name := public.normalize_name(v_row->>'name');
+    v_no := public.normalize_exam_no(v_row->>'exam_no');
+    if v_name = '' then
+      raise exception '名单中存在空姓名';
+    end if;
+    if v_no = '' then
+      raise exception '姓名 % 的考号为空', v_name;
+    end if;
+    if v_seen ? v_no then
+      raise exception '名单内考号重复：%', v_no;
+    end if;
+    v_seen := v_seen || jsonb_build_object(v_no, true);
+
+    v_seq := public.name_to_seq(v_name, p_scope_key);
+    if exists (
+      select 1 from public.student_roster
+       where scope_key = p_scope_key and exam_no = v_no and seq <> v_seq
+    ) then
+      raise exception '考号 % 已登记给其他姓名，请核对名单', v_no;
+    end if;
+
+    select exam_no into v_prev
+      from public.student_roster
+     where scope_key = p_scope_key and seq = v_seq;
+    if coalesce(v_prev, '') <> '' and v_prev <> v_no and not p_overwrite then
+      raise exception '姓名 % 已登记考号 %，与名单 % 不一致（如需更正请显式覆盖）', v_name, v_prev, v_no;
+    end if;
+    update public.student_roster
+       set exam_no = v_no
+     where scope_key = p_scope_key and seq = v_seq;
+
+    v_count := v_count + 1;
+  end loop;
+
+  insert into public.audit_logs (actor, action, detail)
+  values (auth.uid(), 'import_roster', jsonb_build_object('scope', p_scope_key, 'rows', v_count));
+
+  return jsonb_build_object('imported', v_count);
+end;
+$$;
+
 -- ----------------------------------------------------------------------------
--- 7. 批量导入成绩（原子事务：姓名转序号 + 写入 scores）
--- p_rows 元素结构：{ exam_no, name, score, class_name?, rank?, remark? }
+-- 7. 批量导入成绩（原子事务：按姓名从名单重分配考号 + 写入 scores）
+-- p_rows 元素结构：{ name, score, class_name?, rank?, remark? }
+-- 成绩单中的考号列一律忽略；不在名单内的姓名直接跳过（不新增花名册条目）
 -- ----------------------------------------------------------------------------
 create or replace function public.import_scores(
   p_exam_id uuid,
@@ -239,10 +356,12 @@ as $$
 declare
   v_exam public.exams%rowtype;
   v_row jsonb;
+  v_name text;
   v_no text;
   v_seq integer;
   v_score numeric;
   v_count integer := 0;
+  v_skipped integer := 0;
   v_seen jsonb := '{}'::jsonb;
 begin
   if not public.is_teacher() then
@@ -263,12 +382,17 @@ begin
 
   for v_row in select * from jsonb_array_elements(p_rows)
   loop
-    v_no := public.normalize_exam_no(v_row->>'exam_no');
-    if v_no = '' then
-      raise exception '存在空考号';
+    v_name := public.normalize_name(v_row->>'name');
+
+    -- 考号完全不采信成绩单，只按姓名从权威名单重分配
+    select student_seq, exam_no into v_seq, v_no
+      from public.lookup_roster(v_name, v_exam.roster_scope);
+    if not found or v_seq is null or coalesce(v_no, '') = '' then
+      v_skipped := v_skipped + 1;   -- 不在名单内：相关内容直接删除
+      continue;
     end if;
     if v_seen ? v_no then
-      raise exception '文件内考号重复：%', v_no;
+      raise exception '名单内姓名重复导致考号重复：%', v_no;
     end if;
     v_seen := v_seen || jsonb_build_object(v_no, true);
 
@@ -276,9 +400,6 @@ begin
     if v_score is null or v_score < 0 or v_score > v_exam.full_score then
       raise exception '考号 % 的分数超出 0 ~ % 范围', v_no, v_exam.full_score;
     end if;
-
-    -- 入库前将姓名转为跨考试固定的花名册序号
-    v_seq := public.name_to_seq(v_row->>'name', v_exam.roster_scope);
 
     insert into public.scores (exam_id, exam_no, student_seq, score, class_name, rank, remark)
     values (
@@ -307,9 +428,11 @@ begin
   where id = p_exam_id;
 
   insert into public.audit_logs (actor, action, target_id, detail)
-  values (auth.uid(), 'import_scores', p_exam_id, jsonb_build_object('rows', v_count));
+  values (auth.uid(), 'import_scores', p_exam_id,
+          jsonb_build_object('rows', v_count, 'skipped', v_skipped));
 
-  return jsonb_build_object('imported', v_count, 'version', v_exam.version + 1);
+  return jsonb_build_object('imported', v_count, 'skipped', v_skipped,
+                            'version', v_exam.version + 1);
 end;
 $$;
 
@@ -429,6 +552,8 @@ create policy audit_teacher_read on public.audit_logs
 
 -- 最小权限：核心哈希/序号函数不允许前端直接调用，仅由 SECURITY DEFINER RPC 内部使用
 revoke all on function public.name_to_seq(text, text) from public, anon, authenticated;
+revoke all on function public.resolve_exam_no(text, text) from public, anon, authenticated;
+revoke all on function public.lookup_roster(text, text) from public, anon, authenticated;
 revoke all on function public.roster_salt() from public, anon, authenticated;
 revoke all on function public.normalize_name(text) from public, anon, authenticated;
 revoke all on function public.normalize_exam_no(text) from public, anon, authenticated;
@@ -441,6 +566,8 @@ revoke all on function public.import_scores(uuid, jsonb) from public, anon;
 grant execute on function public.import_scores(uuid, jsonb) to authenticated;
 revoke all on function public.set_exam_status(uuid, text) from public, anon;
 grant execute on function public.set_exam_status(uuid, text) to authenticated;
+revoke all on function public.import_roster(text, jsonb, boolean) from public, anon;
+grant execute on function public.import_roster(text, jsonb, boolean) to authenticated;
 revoke all on function public.sync_lock_try() from public, anon, authenticated;
 revoke all on function public.sync_lock_finish(text, text, text, text) from public, anon, authenticated;
 grant execute on function public.sync_lock_try() to service_role;
