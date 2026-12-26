@@ -34,7 +34,7 @@ const FIXED_CLASS = "高三19";
 // ===== 内嵌成绩数据（单文件下载链路） =====
 // 由 Supabase Edge Function 同步时替换下方占位符；浏览器打开本页时随 HTML
 // 一次性下载全部已发布成绩到本地，查分全程在本地完成，无外部 JSON 请求。
-const SCORE_PAYLOAD_B64 = "eyJnZW5lcmF0ZWRfYXQiOiIyMDI2LTEyLTI2VDEzOjI2OjU1LjY1NloiLCJtYW5pZmVzdCI6eyJnZW5lcmF0ZWRfYXQiOiIyMDI2LTEyLTI2VDEzOjI2OjU1LjY1NloiLCJleGFtcyI6W119LCJyZWNvcmRzIjp7fX0=";
+const SCORE_PAYLOAD_B64 = "eyJnZW5lcmF0ZWRfYXQiOiIyMDI2LTEyLTI2VDEzOjI3OjE1Ljc3OFoiLCJtYW5pZmVzdCI6eyJnZW5lcmF0ZWRfYXQiOiIyMDI2LTEyLTI2VDEzOjI3OjE1Ljc3OFoiLCJleGFtcyI6W119LCJyZWNvcmRzIjp7fX0=";
 let EMBEDDED_DATA = null;
 try {
   if (SCORE_PAYLOAD_B64 && !SCORE_PAYLOAD_B64.startsWith("__")) {
@@ -712,7 +712,7 @@ function renderStudent(container) {
     { className: "card" },
     el("h2", { className: "card-title" }, "考号查分"),
     el("p", { className: "sub" }, "输入考号查询各科成绩，结果按花名册序号展示，不含姓名。"),
-    el("div", { className: "alert info" }, "考号为202419+学号（例如学号 01，考号即 20241901）"),
+    el("div", { className: "alert info" }, "考号为202419+学号"),
     el(
       "form",
       { className: "form-row" },
