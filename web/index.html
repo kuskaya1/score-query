@@ -470,6 +470,27 @@ function numericRatio(rows, startRow, col, fullScore) {
   return { ratio: total ? numeric / total : 0, total };
 }
 
+// 小题分列：表头是题号(1/第1题/T1)或分项名(客观题/选择题)，且数据确实是数值
+function detectSubScoreColumns(rawHeader, normalized, rows, headerRow, columns, fullScore) {
+  const used = new Set(Object.values(columns).filter((i) => i >= 0));
+  const out = [];
+  for (let c = 0; c < normalized.length; c++) {
+    if (used.has(c)) continue;
+    const h = normalized[c] || "";
+    if (!h || isMetaColumn(h)) continue;
+    const isQuestionLike = /^\d{1,3}$/.test(h)
+      || /^第?\d{1,3}(题|小题|问|空|题号)$/.test(h)
+      || /^(题|t|q|小题)\d{1,3}$/.test(h)
+      || (/题/.test(h) && !/总分|成绩|得分/.test(h));
+    if (!isQuestionLike) continue;
+    const st = numericRatio(rows, headerRow + 1, c, fullScore);
+    if (st.total > 0 && st.ratio >= 0.5) {
+      out.push({ index: c, label: String(rawHeader[c] ?? "").trim().slice(0, 20) || h });
+    }
+  }
+  return out;
+}
+
 function detectColumns(header, rows, headerRow, subject, fullScore) {
   const normalized = header.map(normalizeHeaderCell);
   const columns = {};
@@ -500,7 +521,8 @@ function detectColumns(header, rows, headerRow, subject, fullScore) {
     if (best.col >= 0) { columns.score = best.col; scoreReason = "按数据数值分布推断"; }
     else if (columns.score < 0) scoreReason = "";
   }
-  return { header: normalized, columns, scoreReason };
+  const subColumns = detectSubScoreColumns(header, normalized, rows, headerRow, columns, fullScore);
+  return { header: normalized, columns, scoreReason, subColumns };
 }
 
 function locateHeaderRow(rows) {
@@ -550,6 +572,7 @@ function analyzeImportWorkbook(sheets, options = {}) {
     candidates.push({
       sheetName: sheet.name || "工作表", rows: sheet.rows, headerRow,
       header: detected.header, columns: detected.columns,
+      subColumns: detected.subColumns,
       scoreReason: detected.scoreReason, dataRows, rankScore,
     });
   }
@@ -598,6 +621,9 @@ function rowsToImportData(input, fullScore, options = {}) {
   const noExamNoColumn = true;
 
   const get = (cols, key) => (colIndex[key] >= 0 ? String(cols[colIndex[key]] ?? "").trim() : "");
+  const subColumns = Array.isArray(state.subColumns)
+    ? state.subColumns
+    : detectSubScoreColumns(state.header, state.header, state.rows, state.headerRow, colIndex, fullScore);
   const errors = [];
   const seen = new Set();
   const data = [];
@@ -639,6 +665,17 @@ function rowsToImportData(input, fullScore, options = {}) {
       errors.push(`第 ${lineNo} 行：名次需为正整数`);
     }
 
+    // 小题分：只取表头标签 + 数值，不携带成绩单里的姓名/考号等文本
+    const sub_scores = [];
+    for (const col of subColumns) {
+      const raw = String(cols[col.index] ?? "").trim().replace(/[，,\s]/g, "");
+      if (!raw) continue;
+      const n = Number(raw);
+      if (Number.isFinite(n) && n >= 0 && n <= Number(fullScore) * 1.2 && sub_scores.length < 60) {
+        sub_scores.push({ label: col.label, score: n });
+      }
+    }
+
     data.push({
       exam_no: examNo,
       name,
@@ -646,10 +683,17 @@ function rowsToImportData(input, fullScore, options = {}) {
       class_name: FIXED_CLASS,
       rank,
       remark: get(cols, "remark") || null,
+      sub_scores,
     });
   }
 
   return { data, errors };
+}
+
+// 小题分统一格式化：题号/分项标签 + 得分，供导入预览、学生端与 CSV 复用
+function formatSubScores(sub) {
+  if (!Array.isArray(sub) || sub.length === 0) return "-";
+  return sub.map((s) => `${s.label}:${s.score}`).join(" · ");
 }
 
 function buildCsvTemplate() {
@@ -924,7 +968,30 @@ function renderStudent(container) {
             el("td", { className: "num", text: `${r.score} / ${r.full_score}` }),
             el("td", { className: "num", text: ratio.toFixed(1) + "%" }),
             el("td", { className: "num", text: r.rank ? `第 ${r.rank} 名` : "-" }),
-            el("td", { text: r.remark || "-" })
+            el("td", { text: r.remark || "-" }),
+            el("td", { className: "cell-sub", text: formatSubScores(r.sub_scores) })
+          )
+        );
+      }
+
+      // 小题分明细：按考试分块展示每道题/分项的得分
+      const detailBlocks = [];
+      for (const r of rows) {
+        if (!Array.isArray(r.sub_scores) || r.sub_scores.length === 0) continue;
+        detailBlocks.push(
+          el(
+            "div",
+            { className: "sub-score-block" },
+            el("div", { className: "section-title" }, `${r.exam_name} · ${r.subject} 小题分`),
+            el(
+              "div",
+              { className: "sub-score-grid" },
+              ...r.sub_scores.map((s) =>
+                el("div", { className: "sub-score-item" },
+                  el("span", { text: String(s.label ?? "") }),
+                  el("strong", { text: String(s.score ?? "") }))
+              )
+            )
           )
         );
       }
@@ -932,12 +999,13 @@ function renderStudent(container) {
       const dlBtn = el("button", { className: "btn small", type: "button", text: "下载成绩单 CSV" });
       dlBtn.addEventListener("click", () => {
         const csvCell = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
-        const lines = ["考试名称,考试时间,科目,班级,分数,满分,得分率,名次,备注"];
+        const lines = ["考试名称,考试时间,科目,班级,分数,满分,得分率,名次,备注,小题分"];
         for (const r of rows) {
           const ratio = Number(r.full_score) > 0 ? ((Number(r.score) / Number(r.full_score)) * 100).toFixed(1) + "%" : "";
           lines.push([
             r.exam_name, formatTime(r.exam_time), r.subject, r.class_name || "",
             r.score, r.full_score, ratio, r.rank ?? "", r.remark || "",
+            Array.isArray(r.sub_scores) && r.sub_scores.length ? formatSubScores(r.sub_scores) : "",
           ].map(csvCell).join(","));
         }
         const blob = new Blob(["\uFEFF" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
@@ -970,14 +1038,15 @@ function renderStudent(container) {
               el(
                 "tr",
                 {},
-                ...["考试名称 / 时间", "科目", "班级", "分数 / 满分", "得分率", "名次", "备注"].map((h) =>
+                ...["考试名称 / 时间", "科目", "班级", "分数 / 满分", "得分率", "名次", "备注", "小题分"].map((h) =>
                   el("th", { text: h })
                 )
               )
             ),
             tableBody
           )
-        )
+        ),
+        ...detailBlocks
       );
     } catch (err) {
       resultBox.replaceChildren(el("div", { className: "alert error" }, err.message));
@@ -1106,13 +1175,17 @@ function renderWorkspace(container, session) {
         "考号 忽略（按名单重分配）",
         state.columns.name >= 0 ? `姓名 ${colIndexToLetters(state.columns.name)}` : "姓名 无",
         `分数 ${auto >= 0 ? colIndexToLetters(auto) : "未识别"}`,
+        `小题分 ${state.subColumns?.length ?? 0} 列`,
       ].join(" · ");
+      const subNote = (state.subColumns?.length ?? 0) > 0
+        ? `\n已识别小题分列：${state.subColumns.map((c) => c.label).join("、")}，将随成绩一同发布供学生查看。`
+        : "";
       const nameNote = "\n导入时只读取姓名：考号由 Supabase 名单按姓名重分配，成绩单自带的考号列不生效；不在名单内的姓名将被直接跳过。";
       preview.appendChild(
         el("div", { className: "alert info" },
           `已自动识别工作表「${state.sheetName}」：表头第 ${state.headerRow + 1} 行，${state.dataRows} 行数据（${colsInfo}）。` +
           `\n分数列来源：${state.scoreReason || "未识别"}${chosen >= 0 && scoreColumn !== null ? " → 已手动指定" : ""}。` +
-          `\n班级固定为 ${FIXED_CLASS}，无需在成绩单中填写。${nameNote}`)
+          `\n班级固定为 ${FIXED_CLASS}，无需在成绩单中填写。${nameNote}${subNote}`)
       );
       preview.appendChild(
         el("label", { className: "field" }, el("span", { text: "分数列（自动识别不准时可手动指定，选「自动识别」恢复）" }), scoreSelect)
@@ -1151,7 +1224,8 @@ function renderWorkspace(container, session) {
             el("td", { text: r.exam_no || "（按名单分配）" }),
             el("td", { text: r.name }),
             el("td", { className: "num", text: String(r.score) }),
-            el("td", { className: "num", text: r.rank ?? "-" })
+            el("td", { className: "num", text: r.rank ?? "-" }),
+            el("td", { text: formatSubScores(r.sub_scores) })
           )
         );
         preview.appendChild(
@@ -1161,7 +1235,7 @@ function renderWorkspace(container, session) {
             el(
               "table",
               {},
-              el("thead", {}, el("tr", {}, ...["考号", "姓名（不入库）", "分数", "名次"].map((h) => el("th", { text: h })))),
+              el("thead", {}, el("tr", {}, ...["考号", "姓名（不入库）", "分数", "名次", "小题分"].map((h) => el("th", { text: h })))),
               el("tbody", {}, ...rows)
             )
           )
@@ -1222,7 +1296,7 @@ function renderWorkspace(container, session) {
         ),
         el("div", { className: "actions" }, el("button", { className: "btn ghost", type: "button", onClick: downloadTemplate }, "下载 CSV 模板")),
         el("label", { className: "field" }, el("span", { text: "选择成绩文件（Excel .xlsx 成绩单 / CSV）" }), fileInput),
-        el("p", { className: "hint" }, "直接选 Excel 成绩单即可，无需整理：自动挑选最像成绩单的工作表，在前 30 行内定位表头，兼容多科成绩单（按本场考试科目选列），并按数值分布兜底推断分数列；标题、制表说明、合并表头、空行会自动跳过。导入只读取「姓名」列，成绩单自带的考号列一律忽略：考号由 Supabase 里的「姓名↔考号」名单按姓名重分配，不在名单内的姓名该行直接丢弃。识别不准时可在下方手动指定分数列。CSV 支持 UTF-8 与 Excel ANSI(GBK)；旧版 .xls 请先另存为 .xlsx。"),
+        el("p", { className: "hint" }, "直接选 Excel 成绩单即可，无需整理：自动挑选最像成绩单的工作表，在前 30 行内定位表头，兼容多科成绩单（按本场考试科目选列），并按数值分布兜底推断分数列；标题、制表说明、合并表头、空行会自动跳过。导入只读取「姓名」列，成绩单自带的考号列一律忽略：考号由 Supabase 里的「姓名↔考号」名单按姓名重分配，不在名单内的姓名该行直接丢弃。题号列（如 1、第1题）与分项列（如 客观题、主观题）会自动识别为**小题分**，随成绩一同发布供学生查看。识别不准时可在下方手动指定分数列。CSV 支持 UTF-8 与 Excel ANSI(GBK)；旧版 .xls 请先另存为 .xlsx。"),
         preview,
         el("div", { className: "actions" }, importBtn)
       )
