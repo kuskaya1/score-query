@@ -28,6 +28,22 @@ const SUPABASE_URL = "https://bozeuaxbuqcpwwoctakg.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_jf2Lbf1xNuurU-lzb0dn8w_xfx1PylQ";
 const DATA_BASE = "./data";
 
+// ===== 内嵌成绩数据（单文件下载链路） =====
+// 由 Supabase Edge Function 同步时替换下方占位符；浏览器打开本页时随 HTML
+// 一次性下载全部已发布成绩到本地，查分全程在本地完成，无外部 JSON 请求。
+const SCORE_PAYLOAD_B64 = "__SCORE_PAYLOAD_B64__";
+let EMBEDDED_DATA = null;
+try {
+  if (SCORE_PAYLOAD_B64 && SCORE_PAYLOAD_B64 !== "__SCORE_PAYLOAD_B64__") {
+    const bin = atob(SCORE_PAYLOAD_B64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    EMBEDDED_DATA = JSON.parse(new TextDecoder().decode(bytes));
+  }
+} catch (err) {
+  console.warn("内嵌成绩数据解析失败", err);
+}
+
 // ===== web/js/csv.js =====
 // CSV 解析与标准化工具（零外部依赖）
 
@@ -345,9 +361,12 @@ function renderStudent(container) {
   );
   container.replaceChildren(card);
 
-  // 加载已发布考试索引
-  fetch(`${DATA_BASE}/manifest.json?t=${Date.now()}`, { cache: "no-store" })
-    .then((r) => (r.ok ? r.json() : Promise.reject(new Error("暂无已发布的考试数据"))))
+  // 加载已发布考试索引：优先使用随页面下载到本地的内嵌数据
+  const manifestPromise = EMBEDDED_DATA
+    ? Promise.resolve(EMBEDDED_DATA.manifest ?? { exams: [] })
+    : fetch(`${DATA_BASE}/manifest.json?t=${Date.now()}`, { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : Promise.reject(new Error("暂无已发布的考试数据"))));
+  manifestPromise
     .then((manifest) => {
       for (const exam of manifest.exams ?? []) {
         examSelect.appendChild(
@@ -357,6 +376,9 @@ function renderStudent(container) {
             `${exam.exam_name} · ${exam.subject}（${formatTime(exam.exam_time)}）`
           )
         );
+      }
+      if (EMBEDDED_DATA) {
+        hint.textContent = `数据已随页面下载到本地（生成于 ${formatTime(EMBEDDED_DATA.generated_at)}），无需联网查询成绩。`;
       }
     })
     .catch((err) => {
@@ -378,17 +400,26 @@ function renderStudent(container) {
     resultBox.appendChild(el("div", { className: "alert info" }, "正在查询…"));
     try {
       const digest = await sha256Hex(examNo);
-      const res = await fetch(`${DATA_BASE}/records/${digest}.json?v=${Date.now()}`, {
-        cache: "no-store",
-      });
-      if (res.status === 404) {
+      let record = null;
+      if (EMBEDDED_DATA) {
+        record = EMBEDDED_DATA.records?.[digest] ?? null;
+      } else {
+        const res = await fetch(`${DATA_BASE}/records/${digest}.json?v=${Date.now()}`, {
+          cache: "no-store",
+        });
+        if (res.status === 404) {
+          record = null;
+        } else {
+          if (!res.ok) throw new Error(`加载成绩失败（${res.status}）`);
+          record = await res.json();
+        }
+      }
+      if (!record) {
         resultBox.replaceChildren(
           el("div", { className: "alert warn" }, "未查询到该考号对应的成绩，请核对考号或稍后再试。")
         );
         return;
       }
-      if (!res.ok) throw new Error(`加载成绩失败（${res.status}）`);
-      const record = await res.json();
       const rows = (record.records ?? []).filter((r) => !selectedExam || r.exam_id === selectedExam);
 
       if (rows.length === 0) {
@@ -414,13 +445,34 @@ function renderStudent(container) {
         );
       }
 
+      const dlBtn = el("button", { className: "btn small", type: "button", text: "下载成绩单 CSV" });
+      dlBtn.addEventListener("click", () => {
+        const csvCell = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+        const lines = ["考试名称,考试时间,科目,班级,分数,满分,得分率,名次,备注"];
+        for (const r of rows) {
+          const ratio = Number(r.full_score) > 0 ? ((Number(r.score) / Number(r.full_score)) * 100).toFixed(1) + "%" : "";
+          lines.push([
+            r.exam_name, formatTime(r.exam_time), r.subject, r.class_name || "",
+            r.score, r.full_score, ratio, r.rank ?? "", r.remark || "",
+          ].map(csvCell).join(","));
+        }
+        const blob = new Blob(["\uFEFF" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const a = el("a", { href: url, download: `成绩单_${examNo}.csv` });
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      });
+
       resultBox.replaceChildren(
         el(
           "div",
           { className: "profile" },
           el("span", { className: "badge" }, `花名册序号 ${record.student_seq}`),
           el("span", { className: "muted" }, `作用域：${record.roster_scope || "-"}`),
-          el("span", { className: "muted" }, `共 ${rows.length} 条成绩`)
+          el("span", { className: "muted" }, `共 ${rows.length} 条成绩`),
+          dlBtn
         ),
         el(
           "div",
