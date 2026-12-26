@@ -46,8 +46,6 @@ create table if not exists public.exams (
   exam_name text not null check (char_length(exam_name) between 1 and 120),
   exam_time timestamptz not null,
   subject text not null check (char_length(subject) between 1 and 60),
-  semester text,
-  grade text,
   roster_scope text not null check (char_length(roster_scope) between 1 and 80),
   -- 花名册作用域，如「2026级3班」，同一作用域内姓名→序号跨考试固定
   full_score numeric(6,2) not null default 100 check (full_score > 0),
