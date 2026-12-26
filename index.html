@@ -34,7 +34,7 @@ const FIXED_CLASS = "高三19";
 // ===== 内嵌成绩数据（单文件下载链路） =====
 // 由 Supabase Edge Function 同步时替换下方占位符；浏览器打开本页时随 HTML
 // 一次性下载全部已发布成绩到本地，查分全程在本地完成，无外部 JSON 请求。
-const SCORE_PAYLOAD_B64 = "eyJnZW5lcmF0ZWRfYXQiOiIyMDI2LTEyLTI2VDEzOjE3OjEwLjA0OFoiLCJtYW5pZmVzdCI6eyJnZW5lcmF0ZWRfYXQiOiIyMDI2LTEyLTI2VDEzOjE3OjEwLjA0OFoiLCJleGFtcyI6W119LCJyZWNvcmRzIjp7fX0=";
+const SCORE_PAYLOAD_B64 = "eyJnZW5lcmF0ZWRfYXQiOiIyMDI2LTEyLTI2VDEzOjI1OjMzLjMzOVoiLCJtYW5pZmVzdCI6eyJnZW5lcmF0ZWRfYXQiOiIyMDI2LTEyLTI2VDEzOjI1OjMzLjMzOVoiLCJleGFtcyI6W119LCJyZWNvcmRzIjp7fX0=";
 let EMBEDDED_DATA = null;
 try {
   if (SCORE_PAYLOAD_B64 && !SCORE_PAYLOAD_B64.startsWith("__")) {
@@ -394,15 +394,15 @@ function analyzeImportWorkbook(sheets, options = {}) {
     if (headerRow < 0) continue;
     const header = effectiveHeader(sheet.rows, headerRow);
     const detected = detectColumns(header, sheet.rows, headerRow, subject, fullScore);
-    // 无考号列的成绩单以姓名列统计有效数据行
-    const idCol = detected.columns.exam_no >= 0 ? detected.columns.exam_no : detected.columns.name;
+    // 只按姓名统计数据行，成绩单里的考号列不参与识别打分
+    const idCol = detected.columns.name;
     let dataRows = 0;
     for (let i = headerRow + 1; i < sheet.rows.length; i++) {
       if (String(sheet.rows[i][idCol] ?? "").trim()) dataRows++;
     }
     let rankScore = 0;
-    if (detected.columns.exam_no >= 0) rankScore += 100;
-    else if (detected.columns.name >= 0) rankScore += 70;
+    if (detected.columns.name >= 0) rankScore += 100;
+    if (detected.columns.exam_no >= 0) rankScore += 10;
     if (detected.columns.name >= 0) rankScore += 25;
     if (detected.columns.score >= 0) rankScore += 40;
     rankScore += Math.min(dataRows, 60);
@@ -447,13 +447,14 @@ function rowsToImportData(input, fullScore, options = {}) {
   if (colIndex.score < 0) {
     throw new Error(`缺少必需列：${COLUMN_ALIASES.score.join(" / ")}`);
   }
-  // 无姓名列的成绩单（只有考号 + 分数）：用考号充当姓名来生成固定花名册序号
-  const useExamNoAsName = colIndex.name < 0;
-  // 无考号列的成绩单（只有姓名 + 分数）：考号留空，由数据库按姓名反查已登记的考号
-  const noExamNoColumn = colIndex.exam_no < 0;
-  if (noExamNoColumn && useExamNoAsName) {
-    throw new Error(`缺少必需列：${COLUMN_ALIASES.exam_no.join(" / ")} 或 ${COLUMN_ALIASES.name.join(" / ")}（至少需要姓名）`);
+  // 成绩单里的考号列一律忽略：考号由 Supabase 名单按姓名重新分配
+  colIndex.exam_no = -1;
+  if (colIndex.name < 0) {
+    throw new Error("成绩单必须包含「姓名」列：考号由名单按姓名分配，不再读取成绩单内的考号列");
   }
+  // 固定走「按姓名」分支：考号留空、按姓名去重、姓名为空明确报错
+  const useExamNoAsName = false;
+  const noExamNoColumn = true;
 
   const get = (cols, key) => (colIndex[key] >= 0 ? String(cols[colIndex[key]] ?? "").trim() : "");
   const errors = [];
@@ -465,9 +466,9 @@ function rowsToImportData(input, fullScore, options = {}) {
     const lineNo = i + 1;
     const examNo = normalizeExamNo(get(cols, "exam_no"));
     const name = useExamNoAsName ? examNo : normalizeName(get(cols, "name"));
-    // 报告末尾的合计/制表人等说明行通常是空行，直接跳过；
-    // 无考号列时姓名为空必须报错，否则该行会被静默丢弃
-    if (!examNo && !name && !noExamNoColumn) continue;
+    // 报告末尾的合计/制表人等说明行通常是整行空，直接跳过；
+    // 行内有内容但姓名为空则报错（无法按姓名从名单重分配考号）
+    if (!examNo && !name && !cols.some((c) => String(c ?? "").trim())) continue;
     const scoreRaw = get(cols, "score").replace(/[，,\s]/g, "");
     const rankRaw = get(cols, "rank").replace(/[，,\s]/g, "");
 
@@ -511,7 +512,8 @@ function rowsToImportData(input, fullScore, options = {}) {
 }
 
 function buildCsvTemplate() {
-  return "\uFEFF考号,姓名,分数,名次,备注\n20260001,张三,88,1,\n20260002,李四,92,2,\n";
+  // 不再含考号列：考号由名单按姓名重分配
+  return "\uFEFF姓名,分数,名次,备注\n刘语萱,88,1,\n周子歆,92,2,\n";
 }
 
 // ===== web/js/dom.js =====
@@ -553,6 +555,25 @@ function formatTime(iso) {
     minute: "2-digit",
     hour12: false,
   }).format(d);
+}
+
+// datetime-local 与北京时间的互转（页面统一按 Asia/Shanghai 展示）
+function toLocalInput(iso) {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const parts = new Intl.DateTimeFormat("zh-CN", {
+    timeZone: "Asia/Shanghai", year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", hour12: false,
+  }).formatToParts(d);
+  const g = (t) => parts.find((x) => x.type === t)?.value ?? "00";
+  return `${g("year")}-${g("month")}-${g("day")}T${g("hour")}:${g("minute")}`;
+}
+
+function beijingInputToIso(v) {
+  const raw = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(v) ? `${v}:00+08:00` : `${v}+08:00`;
+  const d = new Date(raw);
+  if (Number.isNaN(d.getTime())) throw new Error("考试时间格式不正确");
+  return d.toISOString();
 }
 
 function statusText(status) {
@@ -644,6 +665,14 @@ function createExam(payload) {
   return authRequest("/rest/v1/exams", { method: "POST", body: payload });
 }
 
+function updateExam(examId, payload) {
+  return authRequest(`/rest/v1/exams?id=eq.${examId}`, { method: "PATCH", body: payload });
+}
+
+function deleteExam(examId) {
+  return authRequest(`/rest/v1/exams?id=eq.${examId}`, { method: "DELETE" });
+}
+
 function importScores(examId, rows) {
   return authRequest("/rest/v1/rpc/import_scores", {
     method: "POST",
@@ -669,7 +698,7 @@ function renderStudent(container) {
   const noInput = el("input", {
     className: "input",
     type: "text",
-    placeholder: "请输入考号，如 20260001",
+    placeholder: "请输入考号，如 20241901",
     maxlength: "40",
     autocomplete: "off",
     inputmode: "text",
@@ -683,6 +712,7 @@ function renderStudent(container) {
     { className: "card" },
     el("h2", { className: "card-title" }, "考号查分"),
     el("p", { className: "sub" }, "输入考号查询各科成绩，结果按花名册序号展示，不含姓名。"),
+    el("div", { className: "alert info" }, "考号为202419+学号（例如学号 01，考号即 20241901）"),
     el(
       "form",
       { className: "form-row" },
@@ -816,7 +846,7 @@ function renderStudent(container) {
 
 // ===== web/js/teacher.js =====
 // 教师端：登录、创建考试（班级固定）、CSV / Excel 报告导入预览（姓名在库内转为花名册序号）、发布/撤回
-const api = { signIn, signOut, getSession, listExams, createExam, importScores, setExamStatus, getSyncJob };
+const api = { signIn, signOut, getSession, listExams, createExam, updateExam, deleteExam, importScores, setExamStatus, getSyncJob };
 
 function downloadTemplate() {
   const blob = new Blob([buildCsvTemplate()], { type: "text/csv;charset=utf-8" });
@@ -878,6 +908,7 @@ function renderWorkspace(container, session) {
   const notice = el("div", { className: "notice", style: "display:none" });
   const examList = el("div", { className: "stack" });
   const importArea = el("div", { className: "import-area" });
+  const editArea = el("div", { className: "import-area" });
 
   const nameInput = el("input", { className: "input", placeholder: "如：2026 秋季学期期中考试" });
   const timeInput = el("input", { className: "input", type: "datetime-local" });
@@ -904,6 +935,7 @@ function renderWorkspace(container, session) {
   }
 
   function renderImportPanel(exam) {
+    editArea.replaceChildren();
     const fileInput = el("input", { className: "input", type: "file", accept: ".csv,.txt,.xlsx,text/csv" });
     const preview = el("div", { className: "stack" });
     let parsed = null;
@@ -929,17 +961,12 @@ function renderWorkspace(container, session) {
         renderPreview();
       });
 
-      const noExamNo = state.columns.exam_no < 0;
       const colsInfo = [
-        noExamNo ? "考号 无（按姓名反查）" : `考号 ${colIndexToLetters(state.columns.exam_no)}`,
+        "考号 忽略（按名单重分配）",
         state.columns.name >= 0 ? `姓名 ${colIndexToLetters(state.columns.name)}` : "姓名 无",
         `分数 ${auto >= 0 ? colIndexToLetters(auto) : "未识别"}`,
       ].join(" · ");
-      const nameNote = state.columns.name < 0
-        ? "\n该成绩单没有姓名列，将用考号生成跨考试固定的花名册序号。"
-        : noExamNo
-          ? "\n该成绩单没有考号列，导入时由数据库按姓名反查已登记的考号；首次使用需先导入一份含考号列且包含这些学生的成绩单。"
-          : "";
+      const nameNote = "\n导入时只读取姓名：考号由 Supabase 名单按姓名重分配，成绩单自带的考号列不生效；不在名单内的姓名将被直接跳过。";
       preview.appendChild(
         el("div", { className: "alert info" },
           `已自动识别工作表「${state.sheetName}」：表头第 ${state.headerRow + 1} 行，${state.dataRows} 行数据（${colsInfo}）。` +
@@ -972,7 +999,7 @@ function renderWorkspace(container, session) {
           { className: errors.length ? "alert error" : "alert success" },
           errors.length
             ? `发现 ${result.errors.length} 处校验错误（显示前 10 条），请修正后再导入：\n${errors.join("\n")}`
-            : `校验通过，共 ${result.data.length} 条成绩。${noExamNo ? "考号将按姓名反查补全；" : ""}导入时${state.columns.name < 0 ? "考号" : "姓名"}将在数据库内转换为「${FIXED_CLASS}」的固定花名册序号。`
+            : `校验通过，共 ${result.data.length} 条成绩。导入时考号按姓名从名单重分配，姓名将在数据库内转换为「${FIXED_CLASS}」的固定花名册序号；不在名单内的姓名会被跳过。`
         )
       );
       if (!errors.length) {
@@ -980,7 +1007,7 @@ function renderWorkspace(container, session) {
           el(
             "tr",
             {},
-            el("td", { text: r.exam_no || "（按姓名补全）" }),
+            el("td", { text: r.exam_no || "（按名单分配）" }),
             el("td", { text: r.name }),
             el("td", { className: "num", text: String(r.score) }),
             el("td", { className: "num", text: r.rank ?? "-" })
@@ -1030,7 +1057,7 @@ function renderWorkspace(container, session) {
       try {
         const res = await api.importScores(exam.id, parsed);
         showNotice(
-          `成功导入 ${res.imported} 条成绩（版本 v${res.version}）。考试已回到草稿态，请点击「发布」同步到 GitHub Pages。`,
+          `成功导入 ${res.imported} 条成绩${res.skipped ? `，跳过 ${res.skipped} 行（姓名不在名单内）` : ""}（版本 v${res.version}）。考号均由名单按姓名分配；考试已回到草稿态，请点击「发布」同步到 GitHub Pages。`,
           "success"
         );
         importArea.replaceChildren();
@@ -1054,12 +1081,61 @@ function renderWorkspace(container, session) {
         ),
         el("div", { className: "actions" }, el("button", { className: "btn ghost", type: "button", onClick: downloadTemplate }, "下载 CSV 模板")),
         el("label", { className: "field" }, el("span", { text: "选择成绩文件（Excel .xlsx 成绩单 / CSV）" }), fileInput),
-        el("p", { className: "hint" }, "直接选 Excel 成绩单即可，无需整理：自动挑选最像成绩单的工作表，在前 30 行内定位表头，兼容考号/学号/准考证号、有无姓名列、多科成绩单（按本场考试科目选列），并按数值分布兜底推断分数列；标题、制表说明、合并表头、空行会自动跳过。成绩单也可以只有姓名列、没有考号列：导入时按姓名反查已登记的考号，但需先导入过一份含考号列且包含这些学生的成绩单，或由管理员在 Supabase 灌入「姓名↔考号」名单来建立映射。识别不准时可在下方手动指定分数列。CSV 支持 UTF-8 与 Excel ANSI(GBK)；旧版 .xls 请先另存为 .xlsx。"),
+        el("p", { className: "hint" }, "直接选 Excel 成绩单即可，无需整理：自动挑选最像成绩单的工作表，在前 30 行内定位表头，兼容多科成绩单（按本场考试科目选列），并按数值分布兜底推断分数列；标题、制表说明、合并表头、空行会自动跳过。导入只读取「姓名」列，成绩单自带的考号列一律忽略：考号由 Supabase 里的「姓名↔考号」名单按姓名重分配，不在名单内的姓名该行直接丢弃。识别不准时可在下方手动指定分数列。CSV 支持 UTF-8 与 Excel ANSI(GBK)；旧版 .xls 请先另存为 .xlsx。"),
         preview,
         el("div", { className: "actions" }, importBtn)
       )
     );
     importArea.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
+
+  // 编辑考试：只改名称/时间/科目/满分，固定班级与已发布的同步链路不变
+  function renderEditPanel(exam) {
+    importArea.replaceChildren();
+    const eName = el("input", { className: "input", value: exam.exam_name });
+    const eTime = el("input", { className: "input", type: "datetime-local", value: toLocalInput(exam.exam_time) });
+    const eSubject = el("input", { className: "input", value: exam.subject });
+    const eFull = el("input", { className: "input", type: "number", step: "0.5", min: "1", value: String(exam.full_score) });
+
+    const form = el(
+      "form",
+      { className: "grid-form" },
+      el("label", { className: "field" }, el("span", { text: "考试名称 *" }), eName),
+      el("label", { className: "field" }, el("span", { text: "考试时间 *" }), eTime),
+      el("label", { className: "field" }, el("span", { text: "科目 *" }), eSubject),
+      el("label", { className: "field" }, el("span", { text: "满分 *" }), eFull),
+      el("div", { className: "full" }, el("p", { className: "hint" }, `固定班级：${FIXED_CLASS}（不可修改）；已发布考试的改动会由 Webhook 自动同步。`)),
+      el("div", { className: "full actions" }, el("button", { className: "btn primary", type: "submit" }, "保存修改"))
+    );
+    form.addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      if (!eTime.value) { showNotice("请选择考试时间", "warn"); return; }
+      try {
+        await api.updateExam(exam.id, {
+          exam_name: eName.value.trim(),
+          exam_time: beijingInputToIso(eTime.value),
+          subject: eSubject.value.trim(),
+          full_score: Number(eFull.value),
+        });
+        showNotice(`已更新考试信息${exam.publish_status === "published" ? "，已发布考试将自动同步到页面" : ""}。`, "success");
+        editArea.replaceChildren();
+        await refreshExams();
+      } catch (err) {
+        showNotice(err.message, "error");
+      }
+    });
+
+    editArea.replaceChildren(
+      el(
+        "section",
+        { className: "card" },
+        el("div", { className: "card-head" },
+          el("h2", { className: "card-title" }, `编辑考试：${exam.exam_name}`),
+          el("button", { className: "btn ghost", type: "button", onClick: () => editArea.replaceChildren() }, "取消")),
+        form
+      )
+    );
+    editArea.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }
 
   async function refreshExams() {
@@ -1075,6 +1151,23 @@ function renderWorkspace(container, session) {
         const statusBadge = el("span", { className: `badge ${exam.publish_status}` }, statusText(exam.publish_status));
         const actions = [
           el("button", { className: "btn small", type: "button", onClick: () => renderImportPanel(exam) }, "导入成绩"),
+          el("button", { className: "btn small", type: "button", onClick: () => renderEditPanel(exam) }, "编辑"),
+          el("button", {
+            className: "btn small ghost",
+            type: "button",
+            onClick: async () => {
+              if (!window.confirm(`确定删除考试「${exam.exam_name}」吗？该考试下所有成绩会一并删除，且无法恢复。`)) return;
+              try {
+                await api.deleteExam(exam.id);
+                showNotice(`已删除「${exam.exam_name}」及其成绩，静态数据将自动同步。`, "info");
+                editArea.replaceChildren();
+                importArea.replaceChildren();
+                await refreshExams();
+              } catch (err) {
+                showNotice(err.message, "error");
+              }
+            },
+          }, "删除"),
         ];
         if (exam.publish_status !== "published") {
           actions.push(
@@ -1159,7 +1252,7 @@ function renderWorkspace(container, session) {
     try {
       await api.createExam({
         exam_name: nameInput.value.trim(),
-        exam_time: new Date(timeInput.value).toISOString(),
+        exam_time: beijingInputToIso(timeInput.value),
         subject: subjectInput.value.trim(),
         roster_scope: FIXED_CLASS,
         full_score: Number(fullScoreInput.value),
@@ -1196,7 +1289,8 @@ function renderWorkspace(container, session) {
       syncBox,
       el("button", { className: "btn ghost small", type: "button", onClick: refreshSync }, "刷新同步状态")
     ),
-    importArea
+    importArea,
+    editArea
   );
 
   refreshExams();
