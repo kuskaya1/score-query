@@ -32,6 +32,10 @@ const sandbox = {
   console,
   crypto: globalThis.crypto,
   TextEncoder,
+  TextDecoder,
+  Response,
+  DecompressionStream,
+  atob,
   Intl,
   Date,
   Blob,
@@ -58,7 +62,7 @@ sandbox.globalThis = sandbox;
 vm.createContext(sandbox);
 new vm.Script(
   script +
-    "\nglobalThis.__API__ = { normalizeName, normalizeExamNo, sha256Hex, parseCsv, rowsToImportData, buildCsvTemplate, el, formatTime, statusText };"
+    "\nglobalThis.__API__ = { normalizeName, normalizeExamNo, sha256Hex, parseCsv, rowsToImportData, buildCsvTemplate, el, formatTime, statusText, parseXlsx, analyzeImportRows, locateHeaderRow, detectColumns, normalizeHeaderCell, colIndexToLetters, readImportFile, FIXED_CLASS };"
 ).runInContext(sandbox);
 
 const api = sandbox.__API__;
@@ -104,4 +108,100 @@ test("考号 SHA-256 稳定且与 Node crypto 一致", async () => {
   assert.equal(hash.length, 64);
   assert.equal(hash, createHash("sha256").update("20260001").digest("hex"));
   assert.equal(await api.sha256Hex(api.normalizeExamNo(" 2026 0001 ")), hash);
+});
+
+// ===== Excel 成绩报告（xlsx）解析测试 =====
+// 手工构造最小 OOXML/ZIP 包，覆盖 stored 与 deflate-raw 两种压缩方式
+async function makeXlsxBuffer(files, deflatePaths = []) {
+  const enc = new TextEncoder();
+  const parts = [];
+  const central = [];
+  let offset = 0;
+  for (const [name, content] of Object.entries(files)) {
+    const nameBuf = enc.encode(name);
+    const raw = enc.encode(content);
+    const deflated = deflatePaths.includes(name);
+    const data = deflated
+      ? new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new CompressionStream("deflate-raw"))).arrayBuffer())
+      : raw;
+    const local = Buffer.alloc(30);
+    local.writeUInt32LE(0x04034b50, 0);
+    local.writeUInt16LE(20, 4);
+    local.writeUInt16LE(deflated ? 8 : 0, 8);
+    local.writeUInt32LE(data.length, 18);
+    local.writeUInt32LE(data.length, 22);
+    local.writeUInt16LE(nameBuf.length, 26);
+    parts.push(local, nameBuf, data);
+    const cd = Buffer.alloc(46);
+    cd.writeUInt32LE(0x02014b50, 0);
+    cd.writeUInt16LE(20, 4);
+    cd.writeUInt16LE(20, 6);
+    cd.writeUInt16LE(deflated ? 8 : 0, 10);
+    cd.writeUInt32LE(data.length, 20);
+    cd.writeUInt32LE(data.length, 24);
+    cd.writeUInt16LE(nameBuf.length, 28);
+    cd.writeUInt32LE(offset, 42);
+    central.push(cd, nameBuf);
+    offset += 30 + nameBuf.length + data.length;
+  }
+  const centralBuf = Buffer.concat(central);
+  const eocd = Buffer.alloc(22);
+  eocd.writeUInt32LE(0x06054b50, 0);
+  eocd.writeUInt16LE(Object.keys(files).length, 8);
+  eocd.writeUInt16LE(Object.keys(files).length, 10);
+  eocd.writeUInt32LE(centralBuf.length, 12);
+  eocd.writeUInt32LE(offset, 16);
+  return Uint8Array.from(Buffer.concat([...parts, centralBuf, eocd])).buffer;
+}
+
+const XLSX_FILES = {
+  "xl/workbook.xml": '<?xml version="1.0"?><workbook><sheets><sheet name="成绩" sheetId="1" r:id="rId1"/></sheets></workbook>',
+  "xl/_rels/workbook.xml.rels": '<?xml version="1.0"?><Relationships><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>',
+  "xl/sharedStrings.xml": '<?xml version="1.0"?><sst>' +
+    "<si><t>2026 秋季学期数学成绩报告</t></si><si><t>制表日期：2026-12-26</t></si>" +
+    "<si><t>考号</t></si><si><t>姓名</t></si><si><t>数学分数</t></si><si><t>名次</t></si>" +
+    "<si><t>20260001</t></si><si><t>张&amp;三</t></si><si><t>20260002</t></si><si><t>李四</t></si></sst>",
+  "xl/worksheets/sheet1.xml": '<?xml version="1.0"?><worksheet><sheetData>' +
+    '<row r="1"><c r="A1" t="s"><v>0</v></c></row>' +
+    '<row r="2"><c r="A2" t="s"><v>1</v></c></row>' +
+    '<row r="3"><c r="A3" t="s"><v>2</v></c><c r="B3" t="s"><v>3</v></c><c r="C3" t="s"><v>4</v></c><c r="D3" t="s"><v>5</v></c></row>' +
+    '<row r="4"><c r="A4" t="s"><v>6</v></c><c r="B4" t="s"><v>7</v></c><c r="C4"><v>88</v></c><c r="D4"><v>1</v></c></row>' +
+    '<row r="5"><c r="A5" t="s"><v>8</v></c><c r="B5" t="s"><v>9</v></c><c r="C5"><v>92</v></c><c r="D5"><v>2</v></c></row>' +
+    '<row r="6"><c r="A6"/></row>' +
+    "</sheetData></worksheet>",
+};
+
+test("xlsx 报告：解压 ZIP、定位表头行并映射到导入数据", async () => {
+  const buf = await makeXlsxBuffer(XLSX_FILES, ["xl/worksheets/sheet1.xml", "xl/sharedStrings.xml"]);
+  const rows = await api.parseXlsx(buf);
+  assert.equal(rows.length, 6);
+  assert.deepEqual(Array.from(rows[2]), ["考号", "姓名", "数学分数", "名次"]);
+  assert.equal(rows[3][1], "张&三");
+
+  const state = await api.readImportFile({ name: "成绩报告.xlsx", arrayBuffer: async () => buf });
+  assert.equal(state.headerRow, 2);
+  assert.equal(state.columns.exam_no, 0);
+  assert.equal(state.columns.name, 1);
+  assert.equal(state.columns.score, 2);
+
+  const result = api.rowsToImportData(state, 100);
+  assert.equal(result.errors.length, 0);
+  assert.equal(result.data.length, 2);
+  assert.deepEqual(JSON.parse(JSON.stringify(result.data[0])), {
+    exam_no: "20260001", name: "张&三", score: 88,
+    class_name: api.FIXED_CLASS, rank: 1, remark: null,
+  });
+});
+
+test("CSV 与 Excel 报告共用表头识别，分数列可手动覆盖", () => {
+  assert.equal(api.normalizeHeaderCell("考号(准考证号)"), "考号");
+  assert.equal(api.locateHeaderRow([["学校成绩报告"], ["考号", "姓名", "语文"], ["20260001", "张三", "90"]]), 1);
+  assert.equal(api.locateHeaderRow([["没有表头的文件"]]), -1);
+
+  const rows = [["考号", "姓名", "语文", "名次"], ["20260001", "张三", "90", "1"]];
+  assert.throws(() => api.rowsToImportData(rows, 100), /分数/);
+  const picked = api.rowsToImportData(rows, 100, { scoreColumn: 2 });
+  assert.equal(picked.errors.length, 0);
+  assert.equal(picked.data[0].score, 90);
+  assert.equal(picked.data[0].class_name, api.FIXED_CLASS);
 });
