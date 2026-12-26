@@ -1,47 +1,19 @@
-name: Deploy web to GitHub Pages
+name: CI
 
+# 仅做代码与逻辑检查；gh-pages 分支由 Supabase Edge Function 独占写入，
+# 避免 Actions 覆盖由其注入成绩数据的 index.html。
 on:
   push:
     branches: [main]
   workflow_dispatch:
 
-permissions:
-  contents: write
-
 jobs:
-  deploy:
+  test:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
-      - name: Publish site assets to gh-pages (preserve data/)
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -e
-          mkdir -p out
-          cd out
-          git init -q
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
-          git fetch origin gh-pages -q || true
-          if git show-ref --verify --quiet refs/remotes/origin/gh-pages; then
-            git checkout -q -b gh-pages origin/gh-pages
-          else
-            git checkout -q --orphan gh-pages
-            git rm -rf -q . || true
-          fi
-          # 只发布样式等静态资源；index.html 由 Edge Function 注入成绩数据后发布，禁止覆盖
-          find . -mindepth 1 -maxdepth 1 ! -name .git ! -name data ! -name CNAME ! -name index.html -exec rm -rf {} +
-          cp ../web/styles.css .
-          if [ ! -f index.html ]; then cp ../web/index.html .; fi
-          mkdir -p data
-          touch data/.gitkeep .nojekyll
-          git add -A
-          if git diff --cached --quiet; then
-            echo "No site changes to publish"
-            exit 0
-          fi
-          git commit -m "deploy: publish static web assets"
-          git push -q origin gh-pages
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Run unit tests
+        run: node --test tests/csv.test.mjs
