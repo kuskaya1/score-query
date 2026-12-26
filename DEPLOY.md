@@ -1,0 +1,177 @@
+# 成绩查询系统部署手册
+
+按本文从第 1 步做到第 8 步即可上线。前端 JS 已全部内联在 `web/index.html` 中，页面部署只需上传 `index.html` 和 `styles.css` 两个文件。
+
+## 准备清单
+
+- [ ] GitHub 账号（Free 账户仅支持公开仓库启用 Pages；私有仓库需 GitHub Pro 及以上）
+- [ ] Supabase 账号（免费层即可起步）
+- [ ] 本机已安装 Git；部署 Edge Function 需安装 [Supabase CLI](https://supabase.com/docs/guides/local-development/cli/getting-started)
+- [ ] 教师登录邮箱与密码、每场考试的「花名册作用域」（如 `2026级3班`，同一班级所有考试必须填一致，序号才会跨考试固定）
+- [ ] 本项目的本地目录（`supabase/`、`web/`、`.github/`、`DEPLOY.md`）
+
+---
+
+## 第 1 步：创建 Supabase 项目并初始化数据库
+
+1. 登录 Supabase → **New project**，填写名称、数据库密码、选择离用户较近的区域，创建并等待就绪。
+2. 进入 **Project Settings → API**，记录三项信息（后续多处使用）：
+   - `Project URL`：形如 `https://abcdefgh.supabase.co`
+   - `anon public` key：可公开，填到前端
+   - `service_role` secret key：**绝不能填到前端或提交到仓库**，仅用于 Webhook
+3. 进入 **SQL Editor → New query**，把 `supabase/migrations/20261226000000_init.sql` 的**全部内容**粘贴进去，点击 **Run**。
+   - 预期：无报错；**Table Editor** 中出现 `exams`、`scores`、`student_roster`、`profiles`、`sync_jobs`、`audit_logs`。
+4. 仍在 SQL Editor，执行一次（把盐换成长随机字符串，用于姓名加盐哈希；**生产环境务必执行**）：
+
+```sql
+select vault.create_secret('请替换为一段足够长的随机字符串，例如 32 位以上字母数字', 'roster_name_salt');
+```
+
+> 如果提示 `schema "vault" does not exist`，先在 SQL Editor 执行 `create extension if not exists vault with schema extensions;` 后再试；若仍不可用，可跳过，函数会自动使用 dev 回退盐，但建议尽快补上。
+
+---
+
+## 第 2 步：创建教师账号
+
+1. **Authentication → Users → Add user → Create new user**：填入教师邮箱与密码，勾选 **Auto Confirm User**（避免先走邮件确认）。
+2. 在 **SQL Editor** 执行，把该账号提升为教师：
+
+```sql
+update public.profiles set role = 'teacher' where email = '你的教师邮箱@example.com';
+```
+
+3. 验证：`select id, email, role from public.profiles;` 应看到 `role = teacher`。
+
+> 前端没有注册入口，其他账号默认 `student`，无法读写成绩表。
+
+---
+
+## 第 3 步：创建 GitHub 仓库与访问令牌
+
+1. GitHub → **New repository**，建议公开仓库，名称如 `score-query`，**不要**勾选初始化 README（保持空仓库更省事）。
+2. 仓库 **Settings → Pages → Build and deployment**：
+   - Source 选 **Deploy from a branch**
+   - Branch 选 `gh-pages`，目录 `/ (root)`，点 **Save**
+   - 此时页面可能 404，正常，等第 6 步推送后生效。
+3. 生成 **Fine-grained Personal Access Token**（供 Edge Function 写数据文件）：
+   - GitHub 右上角头像 → **Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token**
+   - Token name：`score-sync`
+   - Expiration：建议 90 天或 1 年，并设日历提醒轮换（到期不会自动续期）
+   - Repository access：**Only select repositories** → 只勾选刚才的 `score-query`
+   - Repository permissions：**Contents → Read and write**（其余不要开）
+   - 生成后**立即复制** `github_pat_...`，只出现一次。
+
+---
+
+## 第 4 步：部署 Edge Function（数据同步）
+
+1. 打开 `supabase/config.toml`，把 `project_id = "score-query-system"` 改为你的实际项目引用名（Project URL 中 `https://` 后、`supabase.co` 前的那段）。
+2. Supabase Dashboard → **Edge Functions → Secrets**，逐一添加 4 个密钥：
+
+| Name | Value |
+|---|---|
+| `GITHUB_TOKEN` | 第 3 步复制的 Fine-grained PAT |
+| `GITHUB_OWNER` | 你的 GitHub 用户名 |
+| `GITHUB_REPO` | 仓库名，如 `score-query` |
+| `GITHUB_BRANCH` | `gh-pages` |
+
+> `SUPABASE_URL` 与 `SUPABASE_SERVICE_ROLE_KEY` 由 Supabase 内置，无需手动添加。
+
+3. 本机命令行部署（在项目根目录执行）：
+
+```bash
+supabase login
+supabase link --project-ref 你的项目引用名
+supabase functions deploy sync-scores
+```
+
+4. 验证：**Edge Functions → sync-scores → Details** 显示已部署，且 `verify_jwt = false`。
+
+---
+
+## 第 5 步：配置 Database Webhook（自动触发同步）
+
+1. Supabase Dashboard → **Database → Webhooks → Create a new hook**。
+2. 配置：
+   - Name：`exams_sync_github`
+   - Table：`public.exams`
+   - Events：勾选 **INSERT、UPDATE、DELETE**
+   - Type of Webhook：**Supabase Edge Functions**
+   - Edge function：`sync-scores`，Method：`POST`
+   - HTTP Headers：点 **Add secret key**（自动携带 service_role key，函数入口会校验）
+3. 点 **Create webhook**。
+
+> 同步函数收到事件后不使用请求体里的成绩，而是重新从数据库读取所有 `published` 考试与成绩，生成静态 JSON 后一次提交到 `gh-pages` 的 `data/` 目录；因此重复触发是安全的。
+
+---
+
+## 第 6 步：配置前端并上线页面
+
+1. 打开 `web/index.html`，找到顶部脚本开头的两行，替换为第 1 步记录的值：
+
+```js
+const SUPABASE_URL = "https://你的项目引用名.supabase.co";
+const SUPABASE_ANON_KEY = "你的_anon_public_key";
+```
+
+> 只填 `anon public` key；填了 `service_role` key 等于把数据库写权限公开。
+
+2. 把项目推送到 GitHub 的 `main` 分支：
+
+```bash
+git init
+git add .
+git commit -m "init score query system"
+git branch -M main
+git remote add origin https://github.com/你的用户名/score-query.git
+git push -u origin main
+```
+
+3. GitHub 仓库 **Actions** 页等待 `Deploy web to GitHub Pages` 运行成功（绿色对勾）。该工作流只更新页面文件，**不会删除 Edge Function 写入的 `data/`**。
+4. 访问 `https://你的用户名.github.io/score-query/`，应看到「学生查分」页面，点击「教师管理」出现登录框。
+
+> 若使用自定义域名：把 `CNAME` 文件放到 `gh-pages` 根目录（内容为你绑定的域名），并在仓库 Settings → Pages 绑定域名、勾选 Enforce HTTPS；工作流会保留 `CNAME`。
+
+---
+
+## 第 7 步：端到端验收（完整走一遍）
+
+1. 打开站点 → **教师管理** → 用第 2 步的账号登录。
+2. **新建考试**：考试名称、考试时间、科目、满分（默认 100）、**花名册作用域**填 `2026级3班` → 点「创建考试（草稿）」。
+3. 点该考试的「导入成绩」→「下载 CSV 模板」，按「考号,姓名,分数,班级,名次,备注」填写后**另存为 CSV UTF-8** → 选择文件，确认预览无错误 → 点「确认导入成绩」。
+   - 预览中的「姓名」仅用于人工核对，**导入后姓名不入库**，数据库只保留加盐哈希与序号。
+4. 回到考试列表，点「发布」。
+5. 在教师页底部「同步状态」点「刷新同步状态」，等待显示 **同步成功**（含最近 commit SHA）。
+6. 等待 1–5 分钟 CDN 生效，再到 GitHub 仓库切到 `gh-pages` 分支检查：
+   - `data/manifest.json` 含刚发布的考试
+   - `data/records/<64位哈希>.json` 含 `student_seq` 与成绩，**搜索学生姓名应搜不到**
+7. 打开站点 **学生查分**，输入模板中的考号 `20260001` → 应展示考试名称、时间、科目、分数/满分、得分率、名次，以及「花名册序号」。
+8. 再建一场同作用域（`2026级3班`）的考试并导入同一批姓名，确认同一学生**序号保持不变**。
+
+---
+
+## 常见坑与排障
+
+| 现象 | 原因 / 处理 |
+|---|---|
+| 教师登录报 401 / Invalid login credentials | 第 2 步未勾选 Auto Confirm，或邮箱密码错误；先在 Authentication 中确认用户已激活 |
+| 导入报「仅教师可导入成绩」 | `profiles.role` 未改为 `teacher`，回到第 2 步执行 SQL |
+| 学生端一直提示「未查询到该考号」 | ① 考试未点「发布」；② 同步未完成或失败，看 `sync_jobs` 的 `last_error`；③ 考号与导入时不一致（前后空格/全角会被标准化） |
+| Edge Function 报 401 unauthorized | Webhook 未选「Add secret key」，或密钥与 `SUPABASE_SERVICE_ROLE_KEY` 不一致 |
+| Edge Function 报 GitHub 403 | PAT 过期、权限不足或范围不包含目标仓库；重新生成 PAT 并更新 Secrets |
+| Edge Function 报 409 conflict | 并发提交冲突，同步租约会在 5 分钟后自动释放并重试；若持续失败检查 `sync_jobs.last_error` |
+| 页面 404 | Pages 未指向 `gh-pages` 分支，或 Actions 未成功；检查 Settings → Pages 与 Actions 日志 |
+| 发布后数据没更新 | GitHub Pages CDN 通常有 1–5 分钟延迟；前端已带时间戳参数避免浏览器缓存 |
+| CSV 中文乱码 | 保存时选择 **CSV UTF-8（逗号分隔）**，不要选 ANSI |
+| 超过 400 个学生记录文件 | Edge Function 有上限保护；需把策略改为按考试分片 JSON，避免 GitHub API 速率限制 |
+
+---
+
+## 生产上线前检查清单
+
+- [ ] 已执行第 1 步第 4 小节的 Vault 盐（不要使用 dev 回退盐）
+- [ ] `web/index.html` 中只含 `anon public` key，仓库与前端无任何 `service_role` key 或 PAT
+- [ ] 教师账号使用强密码；如开启多因素认证需在 Supabase Auth 配置
+- [ ] `exams.roster_scope` 一经使用不再修改，否则同一学生会获得新序号
+- [ ] 定期备份 Supabase 数据库；PAT 到期前轮换 Secrets
+- [ ] 知晓路线 A 的隐私边界：静态 JSON 可被枚举考号哈希探测，**序号不是匿名化**；若成绩属敏感个人信息，应把学生端查分改为服务端按考号精确返回单条记录（页面仍可托管在 GitHub Pages）
