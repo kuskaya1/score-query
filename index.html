@@ -31,7 +31,7 @@ const DATA_BASE = "./data";
 // ===== 内嵌成绩数据（单文件下载链路） =====
 // 由 Supabase Edge Function 同步时替换下方占位符；浏览器打开本页时随 HTML
 // 一次性下载全部已发布成绩到本地，查分全程在本地完成，无外部 JSON 请求。
-const SCORE_PAYLOAD_B64 = "__SCORE_PAYLOAD_B64__";
+const SCORE_PAYLOAD_B64 = "eyJnZW5lcmF0ZWRfYXQiOiIyMDI2LTEyLTI2VDEyOjA1OjEzLjMzMVoiLCJtYW5pZmVzdCI6eyJnZW5lcmF0ZWRfYXQiOiIyMDI2LTEyLTI2VDEyOjA1OjEzLjMzMVoiLCJleGFtcyI6W119LCJyZWNvcmRzIjp7fX0=";
 let EMBEDDED_DATA = null;
 try {
   if (SCORE_PAYLOAD_B64 && SCORE_PAYLOAD_B64 !== "__SCORE_PAYLOAD_B64__") {
