@@ -29,7 +29,7 @@ const SUPABASE_ANON_KEY = "sb_publishable_jf2Lbf1xNuurU-lzb0dn8w_xfx1PylQ";
 // 班级固定：整个系统只服务这一个班级，教师无需也不能在界面上更改。
 // 该值同时用作花名册作用域（姓名→序号跨考试固定）与成绩里的班级名。
 // 若确实要换班级，只改这一行；已发布的考试不要中途改，否则同一学生会分配新序号。
-const FIXED_CLASS = "2026级3班";
+const FIXED_CLASS = "高三19";
 
 // ===== 内嵌成绩数据（单文件下载链路） =====
 // 由 Supabase Edge Function 同步时替换下方占位符；浏览器打开本页时随 HTML
@@ -111,13 +111,15 @@ function parseCsv(text) {
 }
 
 const COLUMN_ALIASES = {
-  exam_no: ["考号", "学号", "准考证号", "考生号", "考试号", "编号", "exam_no", "examno", "student_no"],
-  name: ["姓名", "学生姓名", "考生姓名", "name", "student_name"],
-  score: ["分数", "成绩", "得分", "总分", "总成绩", "成绩总分", "score", "total_score"],
+  exam_no: ["考号", "学号", "准考证号", "考生号", "考试号", "考籍号", "报名号", "学生编号", "考试编号", "准考证", "exam_no", "examno", "student_no"],
+  name: ["姓名", "学生姓名", "考生姓名", "学生", "考生", "name", "student_name"],
+  score: ["分数", "成绩", "得分", "总分", "总成绩", "成绩总分", "卷面分", "科目成绩", "score", "total_score"],
   class_name: ["班级", "班", "class", "class_name"],
-  rank: ["名次", "排名", "班名次", "年级名次", "rank"],
-  remark: ["备注", "评价", "remark"],
+  rank: ["名次", "排名", "位次", "班名次", "年级名次", "班级排名", "年级排名", "rank"],
+  remark: ["备注", "评价", "评语", "remark"],
 };
+// 这些列即使全是数字也不是分数列，数值推断分数列时需排除
+const META_HEADER_WORDS = ["序号", "编号", "考号", "学号", "准考证", "名次", "排名", "位次", "班级", "备注", "评价", "电话", "年级", "届", "日期", "年龄", "人数"];
 
 // ===== web/js/xlsx.js =====
 // 零依赖 Excel 成绩报告解析：解压 xlsx(ZIP) → 解析 OOXML → 二维数组
@@ -202,25 +204,37 @@ function colIndexToLetters(index) {
   return s || "A";
 }
 
-function pickSheetPath(entries) {
+function pickSheetPaths(entries) {
   const wb = entries.get("xl/workbook.xml");
   const rels = entries.get("xl/_rels/workbook.xml.rels");
-  if (wb && rels) {
-    const sheet = wb.match(/<sheet\b[^>]*>/);
-    const rid = sheet && (sheet[0].match(/\br:id="([^"]+)"/) || sheet[0].match(/\bid="([^"]+)"/));
-    if (rid) {
-      const r = rels.match(new RegExp(`<Relationship\\b[^>]*Id="${rid[1]}"[^>]*Target="([^"]+)"`));
-      if (r) {
-        let target = r[1].startsWith("/") ? r[1].slice(1) : "xl/" + r[1].replace(/^\.\//, "");
-        target = target.replace("xl/xl/", "xl/");
-        if (entries.has(target)) return target;
+  const relMap = new Map();
+  if (rels) {
+    for (const m of rels.matchAll(/<Relationship\b[^>]*Id="([^"]+)"[^>]*Target="([^"]+)"/g)) {
+      relMap.set(m[1], m[2]);
+    }
+  }
+  const out = [];
+  if (wb) {
+    for (const m of wb.matchAll(/<sheet\b([^>]*)\/?>/g)) {
+      const attrs = m[1];
+      const name = decodeXmlEntities((attrs.match(/\bname="([^"]*)"/) || [])[1] ?? "");
+      const rid = (attrs.match(/\br:id="([^"]+)"/) || attrs.match(/\bid="([^"]+)"/) || [])[1];
+      let path = null;
+      if (rid && relMap.has(rid)) {
+        const t = relMap.get(rid);
+        path = (t.startsWith("/") ? t.slice(1) : "xl/" + t.replace(/^\.\//, "")).replace("xl/xl/", "xl/");
+      }
+      if (path && entries.has(path)) out.push({ name, path });
+    }
+  }
+  if (!out.length) {
+    for (const key of entries.keys()) {
+      if (/^xl\/worksheets\/sheet\d+\.xml$/.test(key)) {
+        out.push({ name: key.replace(/^.*\//, "").replace(/\.xml$/, ""), path: key });
       }
     }
   }
-  for (const key of entries.keys()) {
-    if (/^xl\/worksheets\/sheet\d+\.xml$/.test(key)) return key;
-  }
-  return null;
+  return out;
 }
 
 function parseSheetXml(xml, shared) {
@@ -251,12 +265,19 @@ function parseSheetXml(xml, shared) {
   return rows;
 }
 
-async function parseXlsx(buffer) {
+async function parseXlsxSheets(buffer) {
   const entries = await readZipXml(buffer);
-  const sheetPath = pickSheetPath(entries);
-  if (!sheetPath) throw new Error("xlsx 中未找到工作表，请用 Excel 另存为标准 .xlsx");
   const shared = parseSharedStrings(entries.get("xl/sharedStrings.xml"));
-  return parseSheetXml(entries.get(sheetPath), shared);
+  const sheets = pickSheetPaths(entries).map((s) => ({
+    name: s.name,
+    rows: parseSheetXml(entries.get(s.path), shared),
+  }));
+  if (!sheets.length) throw new Error("xlsx 中未找到工作表，请用 Excel 另存为标准 .xlsx");
+  return sheets;
+}
+
+async function parseXlsx(buffer) {
+  return (await parseXlsxSheets(buffer))[0].rows;
 }
 
 // ===== 成绩报告表头识别 =====
@@ -276,38 +297,129 @@ function matchColumn(header, aliases) {
   return header.findIndex((h) => aliases.some((a) => a.length >= 2 && h.includes(a)));
 }
 
-function detectColumns(header) {
+function isMetaColumn(label) {
+  return META_HEADER_WORDS.some((w) => label.includes(w));
+}
+
+// 合并单元格常见表现：列名写在上一行、当前表头行该列为空，向上回填短文本列名
+function effectiveHeader(rows, headerRow) {
+  const header = rows[headerRow].map((h) => String(h ?? ""));
+  for (let c = 0; c < header.length; c++) {
+    if (header[c].trim()) continue;
+    for (let r = headerRow - 1; r >= 0 && r >= headerRow - 2; r--) {
+      const v = String(rows[r]?.[c] ?? "").trim();
+      if (v && v.length <= 12) { header[c] = v; break; }
+    }
+  }
+  return header;
+}
+
+// 统计某列在数据区里「像分数」的比例，用于列名不规范时兜底推断
+function numericRatio(rows, startRow, col, fullScore) {
+  const max = Number(fullScore) > 0 ? Number(fullScore) * 1.2 : 100;
+  let total = 0;
+  let numeric = 0;
+  for (let i = startRow; i < Math.min(rows.length, startRow + 20); i++) {
+    const raw = String(rows[i]?.[col] ?? "").trim();
+    if (!raw) continue;
+    total++;
+    const n = Number(raw.replace(/[，,\s]/g, ""));
+    if (Number.isFinite(n) && n >= 0 && n <= max) numeric++;
+  }
+  return { ratio: total ? numeric / total : 0, total };
+}
+
+function detectColumns(header, rows, headerRow, subject, fullScore) {
   const normalized = header.map(normalizeHeaderCell);
   const columns = {};
   for (const [key, aliases] of Object.entries(COLUMN_ALIASES)) {
     columns[key] = matchColumn(normalized, aliases);
   }
-  return { header: normalized, columns };
+  let scoreReason = columns.score >= 0 ? "列名匹配" : "";
+
+  // 多科成绩单：优先取与当前考试科目同名的列（如考「数学」时取「数学」列而非「总分」）
+  const subj = normalizeHeaderCell(subject);
+  if (subj && subj.length >= 2) {
+    const idx = normalized.findIndex((h, i) =>
+      i !== columns.exam_no && !isMetaColumn(h) && (h === subj || h.includes(subj)) &&
+      numericRatio(rows, headerRow + 1, i, fullScore).ratio >= 0.5);
+    if (idx >= 0) { columns.score = idx; scoreReason = `按考试科目「${subject}」匹配`; }
+  }
+
+  // 列名识别不到、或识别到的列其实不是数值时，按数据分布挑最像分数的列
+  const weak = columns.score < 0 || numericRatio(rows, headerRow + 1, columns.score, fullScore).ratio < 0.5;
+  if (weak) {
+    let best = { col: -1, ratio: 0.5 };
+    for (let c = 0; c < normalized.length; c++) {
+      if ([columns.exam_no, columns.name, columns.rank, columns.remark, columns.class_name].includes(c)) continue;
+      if (isMetaColumn(normalized[c])) continue;
+      const st = numericRatio(rows, headerRow + 1, c, fullScore);
+      if (st.total > 0 && st.ratio > best.ratio) best = { col: c, ratio: st.ratio };
+    }
+    if (best.col >= 0) { columns.score = best.col; scoreReason = "按数据数值分布推断"; }
+    else if (columns.score < 0) scoreReason = "";
+  }
+  return { header: normalized, columns, scoreReason };
 }
 
 function locateHeaderRow(rows) {
   const limit = Math.min(rows.length, 30);
   for (let i = 0; i < limit; i++) {
     const h = rows[i].map(normalizeHeaderCell);
-    if (matchColumn(h, COLUMN_ALIASES.exam_no) >= 0 && matchColumn(h, COLUMN_ALIASES.name) >= 0) return i;
+    if (h.filter(Boolean).length < 2) continue;
+    // 有考号类列即可认定为表头；姓名列、分数列名都可缺，后续再按数据推断
+    if (matchColumn(h, COLUMN_ALIASES.exam_no) >= 0) return i;
   }
   return -1;
 }
 
-function analyzeImportRows(rows) {
-  const headerRow = locateHeaderRow(rows);
-  if (headerRow < 0) {
-    throw new Error("未找到表头行：文件前 30 行内需有同时包含「考号」与「姓名」的表头行");
+// 从多个工作表里自动挑最像成绩单的一张，并完成表头与列识别
+function analyzeImportWorkbook(sheets, options = {}) {
+  const subject = options.subject || "";
+  const fullScore = Number(options.fullScore) > 0 ? Number(options.fullScore) : 100;
+  const candidates = [];
+  for (const sheet of sheets) {
+    const headerRow = locateHeaderRow(sheet.rows);
+    if (headerRow < 0) continue;
+    const header = effectiveHeader(sheet.rows, headerRow);
+    const detected = detectColumns(header, sheet.rows, headerRow, subject, fullScore);
+    let dataRows = 0;
+    for (let i = headerRow + 1; i < sheet.rows.length; i++) {
+      if (normalizeExamNo(sheet.rows[i][detected.columns.exam_no] ?? "")) dataRows++;
+    }
+    let rankScore = 0;
+    if (detected.columns.exam_no >= 0) rankScore += 100;
+    if (detected.columns.name >= 0) rankScore += 25;
+    if (detected.columns.score >= 0) rankScore += 40;
+    rankScore += Math.min(dataRows, 60);
+    candidates.push({
+      sheetName: sheet.name || "工作表", rows: sheet.rows, headerRow,
+      header: detected.header, columns: detected.columns,
+      scoreReason: detected.scoreReason, dataRows, rankScore,
+    });
   }
-  const detected = detectColumns(rows[headerRow]);
-  return { rows, headerRow, header: detected.header, columns: detected.columns };
+  if (!candidates.length) {
+    throw new Error("未识别成绩单：所有工作表前 30 行内都没有含「考号」的表头行");
+  }
+  candidates.sort((a, b) => b.rankScore - a.rankScore);
+  return { ...candidates[0], sheets: candidates.map((c) => c.sheetName) };
 }
 
-async function readImportFile(file) {
+function analyzeImportRows(rows, options = {}) {
+  return analyzeImportWorkbook([{ name: "", rows }], options);
+}
+
+async function readImportFile(file, options = {}) {
   const name = (file.name || "").toLowerCase();
   if (name.endsWith(".xls")) throw new Error("不支持旧版 .xls，请用 Excel 另存为 .xlsx 或 CSV");
-  if (name.endsWith(".xlsx")) return analyzeImportRows(await parseXlsx(await file.arrayBuffer()));
-  return analyzeImportRows(parseCsv(await file.text()));
+  if (name.endsWith(".xlsx")) {
+    return analyzeImportWorkbook(await parseXlsxSheets(await file.arrayBuffer()), options);
+  }
+  const buf = await file.arrayBuffer();
+  let text = new TextDecoder("utf-8").decode(buf);
+  // Excel「另存为 CSV」默认可能是 ANSI(GBK)，出现乱码字符时按 GBK 重解码
+  if (text.includes("\uFFFD")) text = new TextDecoder("gbk").decode(buf);
+  return analyzeImportRows(parseCsv(text), options);
 }
 
 // 把导入文件（CSV 或 Excel 报告）映射为 RPC 需要的对象数组，并返回校验错误
@@ -318,11 +430,13 @@ function rowsToImportData(input, fullScore, options = {}) {
   if (Number.isInteger(options.scoreColumn) && options.scoreColumn >= 0) {
     colIndex.score = options.scoreColumn;
   }
-  for (const required of ["exam_no", "name", "score"]) {
+  for (const required of ["exam_no", "score"]) {
     if (colIndex[required] < 0) {
       throw new Error(`缺少必需列：${COLUMN_ALIASES[required].join(" / ")}`);
     }
   }
+  // 无姓名列的成绩单（只有考号 + 分数）：用考号充当姓名来生成固定花名册序号
+  const useExamNoAsName = colIndex.name < 0;
 
   const get = (cols, key) => (colIndex[key] >= 0 ? String(cols[colIndex[key]] ?? "").trim() : "");
   const errors = [];
@@ -333,7 +447,7 @@ function rowsToImportData(input, fullScore, options = {}) {
     const cols = state.rows[i];
     const lineNo = i + 1;
     const examNo = normalizeExamNo(get(cols, "exam_no"));
-    const name = normalizeName(get(cols, "name"));
+    const name = useExamNoAsName ? examNo : normalizeName(get(cols, "name"));
     // 报告末尾的合计/制表人等说明行通常是空行，直接跳过
     if (!examNo && !name) continue;
     const scoreRaw = get(cols, "score").replace(/[，,\s]/g, "");
@@ -343,7 +457,7 @@ function rowsToImportData(input, fullScore, options = {}) {
     else if (seen.has(examNo)) errors.push(`第 ${lineNo} 行：考号 ${examNo} 重复`);
     else seen.add(examNo);
 
-    if (!name) errors.push(`第 ${lineNo} 行：姓名为空`);
+    if (!useExamNoAsName && !name) errors.push(`第 ${lineNo} 行：姓名为空`);
     // 防 CSV / Excel 公式注入
     if (/^[=+\-@]/.test(examNo) || /^[=+\-@]/.test(name)) {
       errors.push(`第 ${lineNo} 行：包含公式注入特征字符`);
@@ -777,34 +891,40 @@ function renderWorkspace(container, session) {
       const auto = state.columns.score;
       const chosen = scoreColumn ?? auto;
 
-      const options = [el("option", { value: "-1" }, "— 请选择分数所在列 —")];
+      const options = [el("option", { value: "-1" }, "自动识别（推荐）")];
       for (let i = 0; i < state.header.length; i++) {
         if (!state.header[i]) continue;
         options.push(el("option", { value: String(i) }, `${colIndexToLetters(i)} 列：${state.header[i]}`));
       }
       const scoreSelect = el("select", { className: "select" }, ...options);
-      scoreSelect.value = String(chosen);
+      scoreSelect.value = String(scoreColumn ?? -1);
       scoreSelect.addEventListener("change", () => {
-        scoreColumn = Number(scoreSelect.value);
+        const v = Number(scoreSelect.value);
+        scoreColumn = v < 0 ? null : v;
         renderPreview();
       });
 
       const colsInfo = [
         `考号 ${colIndexToLetters(state.columns.exam_no)}`,
-        `姓名 ${colIndexToLetters(state.columns.name)}`,
+        state.columns.name >= 0 ? `姓名 ${colIndexToLetters(state.columns.name)}` : "姓名 无",
         `分数 ${auto >= 0 ? colIndexToLetters(auto) : "未识别"}`,
       ].join(" · ");
+      const nameNote = state.columns.name < 0
+        ? "\n该成绩单没有姓名列，将用考号生成跨考试固定的花名册序号。"
+        : "";
       preview.appendChild(
         el("div", { className: "alert info" },
-          `已定位表头：第 ${state.headerRow + 1} 行（${colsInfo}）。班级固定为 ${FIXED_CLASS}，无需在报告中填写。`)
+          `已自动识别工作表「${state.sheetName}」：表头第 ${state.headerRow + 1} 行，${state.dataRows} 行数据（${colsInfo}）。` +
+          `\n分数列来源：${state.scoreReason || "未识别"}${chosen >= 0 && scoreColumn !== null ? " → 已手动指定" : ""}。` +
+          `\n班级固定为 ${FIXED_CLASS}，无需在成绩单中填写。${nameNote}`)
       );
       preview.appendChild(
-        el("label", { className: "field" }, el("span", { text: "分数列（Excel 报告列名不规范时可手动指定）" }), scoreSelect)
+        el("label", { className: "field" }, el("span", { text: "分数列（自动识别不准时可手动指定，选「自动识别」恢复）" }), scoreSelect)
       );
 
       if (chosen < 0) {
         parsed = null;
-        preview.appendChild(el("div", { className: "alert warn" }, "未自动识别分数列，请在上方选择分数所在列后继续。"));
+        preview.appendChild(el("div", { className: "alert warn" }, "未能自动识别分数列，请在上方手动选择分数所在列后继续。"));
         return;
       }
 
@@ -824,7 +944,7 @@ function renderWorkspace(container, session) {
           { className: errors.length ? "alert error" : "alert success" },
           errors.length
             ? `发现 ${result.errors.length} 处校验错误（显示前 10 条），请修正后再导入：\n${errors.join("\n")}`
-            : `校验通过，共 ${result.data.length} 条成绩。导入时姓名将在数据库内转换为「${FIXED_CLASS}」的固定花名册序号。`
+            : `校验通过，共 ${result.data.length} 条成绩。导入时${state.columns.name < 0 ? "考号" : "姓名"}将在数据库内转换为「${FIXED_CLASS}」的固定花名册序号。`
         )
       );
       if (!errors.length) {
@@ -865,7 +985,7 @@ function renderWorkspace(container, session) {
       if (!file) return;
       preview.appendChild(el("div", { className: "alert info" }, "正在解析文件…"));
       try {
-        state = await readImportFile(file);
+        state = await readImportFile(file, { subject: exam.subject, fullScore: exam.full_score });
         renderPreview();
       } catch (err) {
         preview.replaceChildren(el("div", { className: "alert error" }, err.message));
@@ -905,8 +1025,8 @@ function renderWorkspace(container, session) {
           el("button", { className: "btn ghost", type: "button", onClick: () => importArea.replaceChildren() }, "取消")
         ),
         el("div", { className: "actions" }, el("button", { className: "btn ghost", type: "button", onClick: downloadTemplate }, "下载 CSV 模板")),
-        el("label", { className: "field" }, el("span", { text: "选择成绩文件（CSV UTF-8 或 Excel .xlsx 报告）" }), fileInput),
-        el("p", { className: "hint" }, "Excel 报告无需整理：自动在前 30 行内定位含「考号 / 姓名」的表头行，跳过标题、制表说明与空行；分数列若无法识别可手动指定。旧版 .xls 请先另存为 .xlsx。"),
+        el("label", { className: "field" }, el("span", { text: "选择成绩文件（Excel .xlsx 成绩单 / CSV）" }), fileInput),
+        el("p", { className: "hint" }, "直接选 Excel 成绩单即可，无需整理：自动挑选最像成绩单的工作表，在前 30 行内定位表头，兼容考号/学号/准考证号、有无姓名列、多科成绩单（按本场考试科目选列），并按数值分布兜底推断分数列；标题、制表说明、合并表头、空行会自动跳过。识别不准时可在下方手动指定分数列。CSV 支持 UTF-8 与 Excel ANSI(GBK)；旧版 .xls 请先另存为 .xlsx。"),
         preview,
         el("div", { className: "actions" }, importBtn)
       )
