@@ -347,3 +347,26 @@ test("学生端考号提示、CSV 模板与考试编辑/删除能力就绪", () 
   assert.match(api.toLocalInput("2026-12-26T12:00:00Z"), /^2026-12-26T20:00$/);
   assert.equal(new Date(api.beijingInputToIso("2026-12-26T20:00")).toISOString(), "2026-12-26T12:00:00.000Z");
 });
+
+test("旧浏览器不支持 DecompressionStream('deflate-raw') 时纯 JS 解压兜底", async () => {
+  // 混入一段高度重复的大文本，确保 ZIP 里出现动态 Huffman 压缩块
+  const files = {
+    ...XLSX_FILES,
+    "xl/theme/theme1.xml": '<?xml version="1.0"?><theme>' + "重复文本ABCDEF".repeat(600) + "</theme>",
+  };
+  const buf = await makeXlsxBuffer(files, Object.keys(files));
+  const saved = sandbox.DecompressionStream;
+  delete sandbox.DecompressionStream;
+  try {
+    const rows = await api.parseXlsx(buf);
+    assert.equal(rows.length, 6);
+    assert.deepEqual(Array.from(rows[2]), ["考号", "姓名", "数学分数", "名次"]);
+    const state = await api.readImportFile({ name: "成绩报告.xlsx", arrayBuffer: async () => buf });
+    const result = api.rowsToImportData(state, 100);
+    assert.equal(result.errors.length, 0);
+    assert.equal(result.data[0].name, "张&三");
+    assert.equal(result.data[0].exam_no, "");
+  } finally {
+    sandbox.DecompressionStream = saved;
+  }
+});
