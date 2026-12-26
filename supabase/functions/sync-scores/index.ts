@@ -23,6 +23,8 @@ type ExamRow = {
   roster_scope: string;
 };
 
+type SubScore = { label: string; score: number };
+
 type ScoreRow = {
   exam_id: string;
   exam_no: string;
@@ -31,7 +33,21 @@ type ScoreRow = {
   class_name: string | null;
   rank: number | null;
   remark: string | null;
+  sub_scores: SubScore[] | null;
 };
+
+// 发布前再次白名单清洗小题分：只允许「题号/分项标签 + 数值分数」进入静态页面
+function cleanSubScores(raw: unknown): SubScore[] {
+  if (!Array.isArray(raw)) return [];
+  const out: SubScore[] = [];
+  for (const item of raw.slice(0, 60)) {
+    if (!item || typeof item !== "object") continue;
+    const { label, score } = item as Record<string, unknown>;
+    if (typeof label !== "string" || !label.trim() || typeof score !== "number" || !Number.isFinite(score)) continue;
+    out.push({ label: label.trim().slice(0, 20), score });
+  }
+  return out;
+}
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -169,7 +185,7 @@ async function buildStaticHtml(): Promise<{ html: string; contentHash: string; e
     const ids = exams.slice(i, i + 25).map((e) => e.id).join(",");
     if (!ids) continue;
     const rows = await supabaseGet<ScoreRow[]>(
-      `scores?exam_id=in.(${ids})&select=exam_id,exam_no,student_seq,score,class_name,rank,remark`
+      `scores?exam_id=in.(${ids})&select=exam_id,exam_no,student_seq,score,class_name,rank,remark,sub_scores`
     );
     scores.push(...rows);
   }
@@ -196,6 +212,7 @@ async function buildStaticHtml(): Promise<{ html: string; contentHash: string; e
       rank: s.rank,
       class_name: s.class_name,
       remark: s.remark,
+      sub_scores: cleanSubScores(s.sub_scores),
       version: exam.version,
     });
   }
