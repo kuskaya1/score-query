@@ -191,6 +191,7 @@ curl -X POST "https://<PROJECT_REF>.supabase.co/rest/v1/rpc/import_roster" \
 | 页面 404 | Pages 未指向 `gh-pages` 分支，或 Edge Function 尚未成功提交 `index.html`；检查 Settings → Pages 与 `sync_jobs.last_error` |
 | 发布后数据没更新 | GitHub Pages CDN 通常有 1–5 分钟延迟；浏览器按 Ctrl+F5 强制刷新，并检查 `sync_jobs` 是否为 `success` |
 | CSV 中文乱码 | UTF-8 与 Excel ANSI(GBK) 均可自动处理；若仍乱码请用 Excel 另存为 **CSV UTF-8** |
+| 选完 Excel 后报 `Failed to construct 'DecompressionStream': Unsupported compression format: 'deflate-raw'` | 旧版浏览器不支持原生 raw-DEFLATE 解压；当前版本已内置纯 JS 解压兜底，Ctrl+F5 强刷页面后重试即可，无需升级浏览器 |
 | Excel 报「未识别成绩单」 | 所有工作表前 30 行内都要有含考号类或姓名类列名的表头行，且表头至少 2 个非空单元格；图片型报告、纯合并大标题请另存为标准表格 `.xlsx` |
 | 导入报「成绩单必须包含「姓名」列」 | 成绩单里只有考号没有姓名；现在只按姓名从名单分配考号，请补上姓名列 |
 | 导入后条数比成绩单行数少 | 正常：不在名单内的姓名已被直接丢弃，看导入成功提示里的「跳过 N 行」；名单有变动时按「花名册对应关系」小节重新登记 |
