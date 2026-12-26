@@ -1,6 +1,7 @@
 // Supabase Edge Function: sync-scores
 // 职责：监听 exams 表变更（Database Webhook），从数据库读取已发布考试与成绩，
-//       生成不含姓名与明文考号的静态 JSON，并通过 Git Data API 一次原子提交到 GitHub。
+//       将全部成绩作为 base64 内嵌进单个 index.html（单文件下载到本地的链路），
+//       通过 Git Data API 一次原子提交到 GitHub Pages 分支，并清理旧 data/*.json。
 // 鉴权：Webhook 使用项目 service_role key 调用，本函数 verify_jwt = false，
 //       入口处再次校验密钥，防止公网直接触发。
 
@@ -10,7 +11,7 @@ const GITHUB_TOKEN = Deno.env.get("GITHUB_TOKEN") ?? "";
 const GITHUB_OWNER = Deno.env.get("GITHUB_OWNER") ?? "";
 const GITHUB_REPO = Deno.env.get("GITHUB_REPO") ?? "";
 const GITHUB_BRANCH = Deno.env.get("GITHUB_BRANCH") ?? "gh-pages";
-const MAX_RECORD_FILES = 400; // 超过此数量请改用按考试分片，避免触及 GitHub API 速率限制
+const MAX_RECORD_FILES = 400; // 单文件体积上限保护，超限请改用分片策略
 
 type ExamRow = {
   id: string;
@@ -32,8 +33,6 @@ type ScoreRow = {
   remark: string | null;
 };
 
-type StaticFile = { path: string; content: string };
-
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
     status,
@@ -54,19 +53,6 @@ async function sha256Hex(input: string): Promise<string> {
     .join("");
 }
 
-// 计算 Git blob object 的 SHA-1，用于复用未变更文件、减少 API 请求
-async function gitBlobSha(text: string): Promise<string> {
-  const bytes = new TextEncoder().encode(text);
-  const header = new TextEncoder().encode(`blob ${bytes.length}\0`);
-  const input = new Uint8Array(header.length + bytes.length);
-  input.set(header);
-  input.set(bytes, header.length);
-  const digest = await crypto.subtle.digest("SHA-1", input);
-  return Array.from(new Uint8Array(digest))
-    .map((b) => b.toString(16).padStart(2, "0"))
-    .join("");
-}
-
 // 分块 base64，避免大文件 btoa 堆栈溢出
 function toBase64(text: string): string {
   const bytes = new TextEncoder().encode(text);
@@ -76,6 +62,13 @@ function toBase64(text: string): string {
     binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
   }
   return btoa(binary);
+}
+
+function fromBase64Utf8(b64: string): string {
+  const bin = atob(b64.replace(/\s/g, ""));
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new TextDecoder().decode(bytes);
 }
 
 async function rpc<T = unknown>(fn: string, body: Record<string, unknown>): Promise<T> {
@@ -89,7 +82,8 @@ async function rpc<T = unknown>(fn: string, body: Record<string, unknown>): Prom
     body: JSON.stringify(body),
   });
   if (!res.ok) throw new Error(`RPC ${fn} failed: ${res.status} ${await res.text()}`);
-  return (await res.json()) as T;
+  const text = await res.text();
+  return (text ? JSON.parse(text) : null) as T;
 }
 
 async function supabaseGet<T>(path: string): Promise<T> {
@@ -120,42 +114,39 @@ async function github(apiPath: string, method = "GET", body?: unknown): Promise<
   return await res.json();
 }
 
-// 一次 commit 原子替换 data/ 目录，保留站点其他文件
-async function commitDataFiles(files: StaticFile[], message: string): Promise<string> {
+// 从 main 分支读取前端模板（包含 __SCORE_PAYLOAD_B64__ 占位符）
+async function getTemplateHtml(): Promise<string> {
+  const repo = `/repos/${GITHUB_OWNER}/${GITHUB_REPO}`;
+  const file = await github(`${repo}/contents/web/index.html?ref=main`);
+  const html = fromBase64Utf8(file.content ?? "");
+  if (!html.includes("__SCORE_PAYLOAD_B64__")) {
+    throw new Error("web/index.html 缺少 __SCORE_PAYLOAD_B64__ 占位符");
+  }
+  return html;
+}
+
+// 一次 commit 更新 index.html 并删除旧 data/ 下的静态 JSON
+async function commitSiteHtml(html: string, message: string): Promise<string> {
   const repo = `/repos/${GITHUB_OWNER}/${GITHUB_REPO}`;
   const ref = await github(`${repo}/git/ref/heads/${GITHUB_BRANCH}`);
   const headCommit = await github(`${repo}/git/commits/${ref.object.sha}`);
   const treeRes = await github(`${repo}/git/trees/${headCommit.tree.sha}?recursive=1`);
 
-  // 计算旧文件 sha，避免同一路径在 tree 中同时出现「删除 + 新增」导致 Git API 报重复路径
-  const oldShaByPath = new Map<string, string>();
-  for (const item of treeRes.tree as any[]) {
-    if (item.type === "blob" && item.path.startsWith("data/") && item.path !== "data/.gitkeep") {
-      oldShaByPath.set(item.path, item.sha);
-    }
-  }
-  const newPaths = new Set(files.map((f) => f.path));
-  const deletions = [...oldShaByPath.keys()]
-    .filter((path) => !newPaths.has(path))
-    .map((path) => ({ path, mode: "100644", type: "blob", sha: null }));
+  // 删除旧分片 JSON（保留 data/.gitkeep、.nojekyll 等非成绩文件）
+  const deletions = (treeRes.tree as any[])
+    .filter((item) => item.type === "blob" && item.path.startsWith("data/") && item.path !== "data/.gitkeep")
+    .map((item) => ({ path: item.path, mode: "100644", type: "blob", sha: null }));
 
-  const additions = [];
-  for (const file of files) {
-    const existingSha = oldShaByPath.get(file.path);
-    if (existingSha && existingSha === (await gitBlobSha(file.content))) {
-      additions.push({ path: file.path, mode: "100644", type: "blob", sha: existingSha });
-      continue;
-    }
-    const blob = await github(`${repo}/git/blobs`, "POST", {
-      content: toBase64(file.content),
-      encoding: "base64",
-    });
-    additions.push({ path: file.path, mode: "100644", type: "blob", sha: blob.sha });
-  }
-
+  const blob = await github(`${repo}/git/blobs`, "POST", {
+    content: toBase64(html),
+    encoding: "base64",
+  });
   const newTree = await github(`${repo}/git/trees`, "POST", {
     base_tree: headCommit.tree.sha,
-    tree: [...deletions, ...additions],
+    tree: [
+      ...deletions,
+      { path: "index.html", mode: "100644", type: "blob", sha: blob.sha },
+    ],
   });
   const newCommit = await github(`${repo}/git/commits`, "POST", {
     message,
@@ -166,7 +157,7 @@ async function commitDataFiles(files: StaticFile[], message: string): Promise<st
   return newCommit.sha as string;
 }
 
-async function buildStaticFiles(): Promise<{ files: StaticFile[]; contentHash: string; examCount: number }> {
+async function buildStaticHtml(): Promise<{ html: string; contentHash: string; examCount: number; studentCount: number }> {
   // 只读取已发布考试；姓名仅存在于 student_roster，本函数绝不读取该表
   const exams = await supabaseGet<ExamRow[]>(
     "exams?publish_status=eq.published&select=id,exam_name,exam_time,subject,full_score,version,roster_scope&order=exam_time.desc"
@@ -213,41 +204,46 @@ async function buildStaticFiles(): Promise<{ files: StaticFile[]; contentHash: s
     throw new Error(`学生记录数 ${byStudent.size} 超过上限 ${MAX_RECORD_FILES}，请改用按考试分片策略`);
   }
 
-  const manifest = {
-    generated_at: new Date().toISOString(),
-    exams: exams.map((e) => ({
-      id: e.id,
-      exam_name: e.exam_name,
-      exam_time: e.exam_time,
-      subject: e.subject,
-      full_score: e.full_score,
-      version: e.version,
-    })),
-  };
-
-  const files: StaticFile[] = [
-    { path: "data/manifest.json", content: JSON.stringify(manifest) },
-  ];
+  const records: Record<string, any> = {};
   for (const [noHash, bucket] of byStudent.entries()) {
     bucket.records.sort((a, b) => (a.exam_time < b.exam_time ? 1 : -1));
-    files.push({
-      path: `data/records/${noHash}.json`,
-      content: JSON.stringify({
-        student_seq: bucket.seq,
-        roster_scope: bucket.scope_key,
-        records: bucket.records,
-      }),
-    });
+    records[noHash] = {
+      student_seq: bucket.seq,
+      roster_scope: bucket.scope_key,
+      records: bucket.records,
+    };
   }
 
-  const hashInput = files.map((f) => `${f.path}:${f.content}`).join("\n");
-  return { files, contentHash: await sha256Hex(hashInput), examCount: exams.length };
+  const payload = {
+    generated_at: new Date().toISOString(),
+    manifest: {
+      generated_at: new Date().toISOString(),
+      exams: exams.map((e) => ({
+        id: e.id,
+        exam_name: e.exam_name,
+        exam_time: e.exam_time,
+        subject: e.subject,
+        full_score: e.full_score,
+        version: e.version,
+      })),
+    },
+    records,
+  };
+
+  const template = await getTemplateHtml();
+  const html = template.replace("__SCORE_PAYLOAD_B64__", toBase64(JSON.stringify(payload)));
+  return {
+    html,
+    contentHash: await sha256Hex(html),
+    examCount: exams.length,
+    studentCount: byStudent.size,
+  };
 }
 
 Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return json({ error: "method not allowed" }, 405);
 
-  // 校验调用方持有 service_role key（Database Webhook  configured with secret key）
+  // 校验调用方持有 service_role key（Database Webhook configured with secret key）
   const bearer = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "") ?? "";
   const apikey = req.headers.get("apikey") ?? "";
   if (bearer !== SERVICE_KEY && apikey !== SERVICE_KEY) {
@@ -259,7 +255,7 @@ Deno.serve(async (req: Request) => {
   if (!locked) return json({ skipped: true, reason: "sync already running" }, 202);
 
   try {
-    const { files, contentHash, examCount } = await buildStaticFiles();
+    const { html, contentHash, examCount, studentCount } = await buildStaticHtml();
     const job = await supabaseGet<{ content_hash: string | null }>("sync_jobs?id=eq.1&select=content_hash");
     const previousHash = job[0]?.content_hash ?? null;
 
@@ -268,16 +264,16 @@ Deno.serve(async (req: Request) => {
       return json({ skipped: true, reason: "content unchanged", examCount });
     }
 
-    const commitSha = await commitDataFiles(
-      files,
-      `chore(scores): sync published exams (${examCount} exams, ${files.length - 1} records)`
+    const commitSha = await commitSiteHtml(
+      html,
+      `chore(scores): sync published exams into single-file page (${examCount} exams, ${studentCount} students)`
     );
     await rpc("sync_lock_finish", {
       p_status: "success",
       p_content_hash: contentHash,
       p_commit_sha: commitSha,
     });
-    return json({ ok: true, examCount, files: files.length, commitSha });
+    return json({ ok: true, examCount, studentCount, commitSha });
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     await rpc("sync_lock_finish", { p_status: "failed", p_error: message.slice(0, 1000) });
