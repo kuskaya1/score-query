@@ -106,3 +106,10 @@ tr:last-child td { border-bottom: none; }
   .grid-form { grid-template-columns: 1fr; }
   .form-row .field { flex-basis: 100%; }
 }
+
+/* 小题分明细 */
+.sub-score-block { margin-top: 20px; }
+.sub-score-block .section-title { margin: 0 0 10px; }
+.sub-score-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(98px, 1fr)); gap: 8px; }
+.sub-score-item { border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; display: flex; justify-content: space-between; gap: 8px; font-size: 13px; }
+.sub-score-item span { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
