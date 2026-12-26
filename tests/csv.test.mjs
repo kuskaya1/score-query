@@ -62,7 +62,7 @@ sandbox.globalThis = sandbox;
 vm.createContext(sandbox);
 new vm.Script(
   script +
-    "\nglobalThis.__API__ = { normalizeName, normalizeExamNo, sha256Hex, parseCsv, rowsToImportData, buildCsvTemplate, el, formatTime, statusText, parseXlsx, parseXlsxSheets, analyzeImportRows, analyzeImportWorkbook, locateHeaderRow, detectColumns, normalizeHeaderCell, colIndexToLetters, readImportFile, toLocalInput, beijingInputToIso, api, FIXED_CLASS };"
+    "\nglobalThis.__API__ = { normalizeName, normalizeExamNo, sha256Hex, parseCsv, rowsToImportData, buildCsvTemplate, el, formatTime, statusText, parseXlsx, parseXlsxSheets, analyzeImportRows, analyzeImportWorkbook, locateHeaderRow, detectColumns, normalizeHeaderCell, colIndexToLetters, readImportFile, formatSubScores, detectSubScoreColumns, toLocalInput, beijingInputToIso, api, FIXED_CLASS };"
 ).runInContext(sandbox);
 
 const api = sandbox.__API__;
@@ -190,7 +190,7 @@ test("xlsx 报告：解压 ZIP、定位表头行并映射到导入数据", async
   assert.equal(result.data.length, 2);
   assert.deepEqual(JSON.parse(JSON.stringify(result.data[0])), {
     exam_no: "", name: "张&三", score: 88,
-    class_name: api.FIXED_CLASS, rank: 1, remark: null,
+    class_name: api.FIXED_CLASS, rank: 1, remark: null, sub_scores: [],
   });
   assert.equal(result.data[1].exam_no, ""); // 成绩单里的考号列一律不采信
 });
@@ -334,6 +334,11 @@ test("xlsx 仅姓名成绩单（数字表头/多列数值）可走完整解析�
   assert.deepEqual(JSON.parse(JSON.stringify(r.data[0])), {
     exam_no: "", name: "刘语萱", score: 78,
     class_name: "高三19", rank: null, remark: null,
+    sub_scores: [
+      { label: "客观题", score: 25 }, { label: "主观题", score: 53 },
+      { label: "1", score: 25 }, { label: "2", score: 10 },
+      { label: "3", score: 40 }, { label: "4", score: 3 },
+    ],
   });
 });
 
@@ -369,4 +374,20 @@ test("旧浏览器不支持 DecompressionStream('deflate-raw') 时纯 JS 解压�
   } finally {
     sandbox.DecompressionStream = saved;
   }
+});
+
+test("小题分列识别、格式化与学生端展示", () => {
+  assert.equal(api.formatSubScores([]), "-");
+  assert.equal(api.formatSubScores([{ label: "1", score: 25 }, { label: "客观题", score: 53 }]), "1:25 · 客观题:53");
+  const header = ["姓名", "总分", "1", "第2题", "名次", "备注"];
+  const cols = api.detectSubScoreColumns(header, header,
+    [header, ["刘语萱", "78", "25", "10", "1", ""]], 0,
+    { name: 0, score: 1, exam_no: -1, rank: 4, class_name: -1, remark: 5 }, 100);
+  assert.deepEqual(JSON.parse(JSON.stringify(cols)), [
+    { index: 2, label: "1" }, { index: 3, label: "第2题" },
+  ]);
+  assert.ok(html.includes("小题分明细"));
+  assert.ok(html.includes('className: "sub-score-grid"'));
+  assert.ok(html.includes("formatSubScores(r.sub_scores)"));
+  assert.ok(html.includes("考试名称,考试时间,科目,班级,分数,满分,得分率,名次,备注,小题分"));
 });
