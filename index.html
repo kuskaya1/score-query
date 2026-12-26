@@ -26,12 +26,15 @@
 // ============================================================================
 const SUPABASE_URL = "https://bozeuaxbuqcpwwoctakg.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_jf2Lbf1xNuurU-lzb0dn8w_xfx1PylQ";
-const DATA_BASE = "./data";
+// 班级固定：整个系统只服务这一个班级，教师无需也不能在界面上更改。
+// 该值同时用作花名册作用域（姓名→序号跨考试固定）与成绩里的班级名。
+// 若确实要换班级，只改这一行；已发布的考试不要中途改，否则同一学生会分配新序号。
+const FIXED_CLASS = "2026级3班";
 
 // ===== 内嵌成绩数据（单文件下载链路） =====
 // 由 Supabase Edge Function 同步时替换下方占位符；浏览器打开本页时随 HTML
 // 一次性下载全部已发布成绩到本地，查分全程在本地完成，无外部 JSON 请求。
-const SCORE_PAYLOAD_B64 = "eyJnZW5lcmF0ZWRfYXQiOiIyMDI2LTEyLTI2VDEyOjExOjMxLjI3NFoiLCJtYW5pZmVzdCI6eyJnZW5lcmF0ZWRfYXQiOiIyMDI2LTEyLTI2VDEyOjExOjMxLjI3NFoiLCJleGFtcyI6W119LCJyZWNvcmRzIjp7fX0=";
+const SCORE_PAYLOAD_B64 = "eyJnZW5lcmF0ZWRfYXQiOiIyMDI2LTEyLTI2VDEyOjMzOjAxLjI1NloiLCJtYW5pZmVzdCI6eyJnZW5lcmF0ZWRfYXQiOiIyMDI2LTEyLTI2VDEyOjMzOjAxLjI1NloiLCJleGFtcyI6W119LCJyZWNvcmRzIjp7fX0=";
 let EMBEDDED_DATA = null;
 try {
   if (SCORE_PAYLOAD_B64 && !SCORE_PAYLOAD_B64.startsWith("__")) {
@@ -108,22 +111,212 @@ function parseCsv(text) {
 }
 
 const COLUMN_ALIASES = {
-  exam_no: ["考号", "学号", "准考证号", "exam_no", "examno"],
-  name: ["姓名", "学生姓名", "name", "student_name"],
-  score: ["分数", "成绩", "得分", "score"],
+  exam_no: ["考号", "学号", "准考证号", "考生号", "考试号", "编号", "exam_no", "examno", "student_no"],
+  name: ["姓名", "学生姓名", "考生姓名", "name", "student_name"],
+  score: ["分数", "成绩", "得分", "总分", "总成绩", "成绩总分", "score", "total_score"],
   class_name: ["班级", "班", "class", "class_name"],
-  rank: ["名次", "排名", "rank"],
-  remark: ["备注", "remark"],
+  rank: ["名次", "排名", "班名次", "年级名次", "rank"],
+  remark: ["备注", "评价", "remark"],
 };
 
-// 把 CSV 行映射为导入 RPC 需要的对象数组，并返回校验错误
-function rowsToImportData(rows, fullScore) {
-  if (rows.length < 2) throw new Error("CSV 至少需要表头和一行成绩");
+// ===== web/js/xlsx.js =====
+// 零依赖 Excel 成绩报告解析：解压 xlsx(ZIP) → 解析 OOXML → 二维数组
+// 浏览器原生 DecompressionStream("deflate-raw")，不引入任何第三方库
 
-  const header = rows[0].map((h) => String(h).trim().toLowerCase());
-  const colIndex = {};
+function decodeXmlEntities(text) {
+  return String(text ?? "")
+    .replace(/&#x([0-9a-fA-F]+);/g, (_, h) => String.fromCodePoint(parseInt(h, 16)))
+    .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(Number(d)))
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&amp;/g, "&");
+}
+
+async function readZipXml(buffer) {
+  const bytes = new Uint8Array(buffer);
+  const view = new DataView(buffer);
+  let eocd = -1;
+  const min = Math.max(0, bytes.length - 65558);
+  for (let i = bytes.length - 22; i >= min; i--) {
+    if (view.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+  }
+  if (eocd < 0) throw new Error("不是有效的 xlsx 文件（缺少 ZIP 结构）");
+  const count = view.getUint16(eocd + 10, true);
+  let off = view.getUint32(eocd + 16, true);
+  const dec = new TextDecoder();
+  const entries = new Map();
+  for (let n = 0; n < count; n++) {
+    if (off + 46 > bytes.length || view.getUint32(off, true) !== 0x02014b50) break;
+    const method = view.getUint16(off + 10, true);
+    const compSize = view.getUint32(off + 20, true);
+    const nameLen = view.getUint16(off + 28, true);
+    const extraLen = view.getUint16(off + 30, true);
+    const commentLen = view.getUint16(off + 32, true);
+    const localOff = view.getUint32(off + 42, true);
+    const name = dec.decode(bytes.subarray(off + 46, off + 46 + nameLen));
+    if (/\.xml$|\.rels$/i.test(name)) {
+      const lNameLen = view.getUint16(localOff + 26, true);
+      const lExtraLen = view.getUint16(localOff + 28, true);
+      const start = localOff + 30 + lNameLen + lExtraLen;
+      const raw = bytes.subarray(start, start + compSize);
+      let text;
+      if (method === 0) text = dec.decode(raw);
+      else if (method === 8) {
+        const stream = new Blob([raw]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+        text = dec.decode(await new Response(stream).arrayBuffer());
+      } else throw new Error(`xlsx 使用了不支持的压缩方式（${method}）`);
+      entries.set(name, text);
+    }
+    off += 46 + nameLen + extraLen + commentLen;
+  }
+  return entries;
+}
+
+function parseSharedStrings(xml) {
+  if (!xml) return [];
+  const out = [];
+  for (const m of xml.matchAll(/<si\b[^>]*>([\s\S]*?)<\/si>/g)) {
+    let s = "";
+    for (const t of m[1].matchAll(/<t\b[^>]*>([\s\S]*?)<\/t>/g)) s += decodeXmlEntities(t[1]);
+    out.push(s);
+  }
+  return out;
+}
+
+function colLettersToIndex(letters) {
+  let n = 0;
+  for (const ch of letters.toUpperCase()) n = n * 26 + (ch.charCodeAt(0) - 64);
+  return n - 1;
+}
+
+function colIndexToLetters(index) {
+  let n = index + 1;
+  let s = "";
+  while (n > 0) {
+    const r = (n - 1) % 26;
+    s = String.fromCharCode(65 + r) + s;
+    n = Math.floor((n - 1) / 26);
+  }
+  return s || "A";
+}
+
+function pickSheetPath(entries) {
+  const wb = entries.get("xl/workbook.xml");
+  const rels = entries.get("xl/_rels/workbook.xml.rels");
+  if (wb && rels) {
+    const sheet = wb.match(/<sheet\b[^>]*>/);
+    const rid = sheet && (sheet[0].match(/\br:id="([^"]+)"/) || sheet[0].match(/\bid="([^"]+)"/));
+    if (rid) {
+      const r = rels.match(new RegExp(`<Relationship\\b[^>]*Id="${rid[1]}"[^>]*Target="([^"]+)"`));
+      if (r) {
+        let target = r[1].startsWith("/") ? r[1].slice(1) : "xl/" + r[1].replace(/^\.\//, "");
+        target = target.replace("xl/xl/", "xl/");
+        if (entries.has(target)) return target;
+      }
+    }
+  }
+  for (const key of entries.keys()) {
+    if (/^xl\/worksheets\/sheet\d+\.xml$/.test(key)) return key;
+  }
+  return null;
+}
+
+function parseSheetXml(xml, shared) {
+  const rows = [];
+  for (const rm of xml.matchAll(/<row\b[^>]*>([\s\S]*?)<\/row>/g)) {
+    const row = [];
+    for (const cm of rm[1].matchAll(/<c\b[^>]*(?:\/>|>[\s\S]*?<\/c>)/g)) {
+      const block = cm[0];
+      const gt = block.indexOf(">");
+      const attrs = block.slice(2, gt);
+      const body = block.endsWith("/>") ? "" : block.slice(gt + 1).replace(/<\/c>$/, "");
+      const ref = attrs.match(/\br="([A-Za-z]+)\d+"/);
+      const idx = ref ? colLettersToIndex(ref[1]) : row.length;
+      if (idx < 0) continue;
+      const type = (attrs.match(/\bt="([^"]+)"/) || [])[1];
+      const v = (body.match(/<v\b[^>]*>([\s\S]*?)<\/v>/) || [])[1];
+      let value = "";
+      if (type === "s") value = shared[Number(v)] ?? "";
+      else if (type === "inlineStr") {
+        for (const t of body.matchAll(/<t\b[^>]*>([\s\S]*?)<\/t>/g)) value += decodeXmlEntities(t[1]);
+      } else if (type === "b") value = v === "1" ? "TRUE" : "FALSE";
+      else value = decodeXmlEntities(v ?? "");
+      row[idx] = value;
+    }
+    while (row.length && !String(row[row.length - 1] ?? "").trim()) row.pop();
+    rows.push(Array.from(row, (x) => x ?? ""));
+  }
+  return rows;
+}
+
+async function parseXlsx(buffer) {
+  const entries = await readZipXml(buffer);
+  const sheetPath = pickSheetPath(entries);
+  if (!sheetPath) throw new Error("xlsx 中未找到工作表，请用 Excel 另存为标准 .xlsx");
+  const shared = parseSharedStrings(entries.get("xl/sharedStrings.xml"));
+  return parseSheetXml(entries.get(sheetPath), shared);
+}
+
+// ===== 成绩报告表头识别 =====
+// Excel 报告常在表格前有标题、学校名、考试名、制表日期等，因此需自动定位表头行
+function normalizeHeaderCell(s) {
+  return String(s ?? "")
+    .normalize("NFKC")
+    .replace(/\s+/g, "")
+    .replace(/[（(][^)）]*[)）]/g, "")
+    .replace(/[:：*]/g, "")
+    .toLowerCase();
+}
+
+function matchColumn(header, aliases) {
+  const exact = header.findIndex((h) => aliases.includes(h));
+  if (exact >= 0) return exact;
+  return header.findIndex((h) => aliases.some((a) => a.length >= 2 && h.includes(a)));
+}
+
+function detectColumns(header) {
+  const normalized = header.map(normalizeHeaderCell);
+  const columns = {};
   for (const [key, aliases] of Object.entries(COLUMN_ALIASES)) {
-    colIndex[key] = header.findIndex((h) => aliases.includes(h));
+    columns[key] = matchColumn(normalized, aliases);
+  }
+  return { header: normalized, columns };
+}
+
+function locateHeaderRow(rows) {
+  const limit = Math.min(rows.length, 30);
+  for (let i = 0; i < limit; i++) {
+    const h = rows[i].map(normalizeHeaderCell);
+    if (matchColumn(h, COLUMN_ALIASES.exam_no) >= 0 && matchColumn(h, COLUMN_ALIASES.name) >= 0) return i;
+  }
+  return -1;
+}
+
+function analyzeImportRows(rows) {
+  const headerRow = locateHeaderRow(rows);
+  if (headerRow < 0) {
+    throw new Error("未找到表头行：文件前 30 行内需有同时包含「考号」与「姓名」的表头行");
+  }
+  const detected = detectColumns(rows[headerRow]);
+  return { rows, headerRow, header: detected.header, columns: detected.columns };
+}
+
+async function readImportFile(file) {
+  const name = (file.name || "").toLowerCase();
+  if (name.endsWith(".xls")) throw new Error("不支持旧版 .xls，请用 Excel 另存为 .xlsx 或 CSV");
+  if (name.endsWith(".xlsx")) return analyzeImportRows(await parseXlsx(await file.arrayBuffer()));
+  return analyzeImportRows(parseCsv(await file.text()));
+}
+
+// 把导入文件（CSV 或 Excel 报告）映射为 RPC 需要的对象数组，并返回校验错误
+// input 可为二维数组或 analyzeImportRows() 的结果；options.scoreColumn 用于手动指定分数列
+function rowsToImportData(input, fullScore, options = {}) {
+  const state = Array.isArray(input) ? analyzeImportRows(input) : input;
+  const colIndex = { ...state.columns };
+  if (Number.isInteger(options.scoreColumn) && options.scoreColumn >= 0) {
+    colIndex.score = options.scoreColumn;
   }
   for (const required of ["exam_no", "name", "score"]) {
     if (colIndex[required] < 0) {
@@ -136,20 +329,22 @@ function rowsToImportData(rows, fullScore) {
   const seen = new Set();
   const data = [];
 
-  for (let i = 1; i < rows.length; i++) {
-    const cols = rows[i];
+  for (let i = state.headerRow + 1; i < state.rows.length; i++) {
+    const cols = state.rows[i];
     const lineNo = i + 1;
     const examNo = normalizeExamNo(get(cols, "exam_no"));
     const name = normalizeName(get(cols, "name"));
+    // 报告末尾的合计/制表人等说明行通常是空行，直接跳过
+    if (!examNo && !name) continue;
     const scoreRaw = get(cols, "score").replace(/[，,\s]/g, "");
     const rankRaw = get(cols, "rank").replace(/[，,\s]/g, "");
 
-    if (!examNo) errors.push(`第 ${lineNo} 行：考号为空`);
+    if (!examNo) errors.push(`第 ${lineNo} 行：考号为空（若为合计/说明行请从报告中删除）`);
     else if (seen.has(examNo)) errors.push(`第 ${lineNo} 行：考号 ${examNo} 重复`);
     else seen.add(examNo);
 
     if (!name) errors.push(`第 ${lineNo} 行：姓名为空`);
-    // 防 CSV 公式注入
+    // 防 CSV / Excel 公式注入
     if (/^[=+\-@]/.test(examNo) || /^[=+\-@]/.test(name)) {
       errors.push(`第 ${lineNo} 行：包含公式注入特征字符`);
     }
@@ -167,7 +362,7 @@ function rowsToImportData(rows, fullScore) {
       exam_no: examNo,
       name,
       score: Number.isFinite(score) ? score : null,
-      class_name: get(cols, "class_name") || null,
+      class_name: FIXED_CLASS,
       rank,
       remark: get(cols, "remark") || null,
     });
@@ -177,7 +372,7 @@ function rowsToImportData(rows, fullScore) {
 }
 
 function buildCsvTemplate() {
-  return "\uFEFF考号,姓名,分数,班级,名次,备注\n20260001,张三,88,1班,1,\n20260002,李四,92,1班,2,\n";
+  return "\uFEFF考号,姓名,分数,名次,备注\n20260001,张三,88,1,\n20260002,李四,92,2,\n";
 }
 
 // ===== web/js/dom.js =====
@@ -329,7 +524,7 @@ function getSyncJob() {
 }
 
 // ===== web/js/student.js =====
-// 学生端：输入考号 → 本地计算 SHA-256 → 拉取对应的静态成绩文件
+// 学生端：输入考号 → 本地计算 SHA-256 → 在随页面下载的内嵌数据中匹配
 
 function renderStudent(container) {
   const noInput = el("input", {
@@ -361,29 +556,20 @@ function renderStudent(container) {
   );
   container.replaceChildren(card);
 
-  // 加载已发布考试索引：优先使用随页面下载到本地的内嵌数据
-  const manifestPromise = EMBEDDED_DATA
-    ? Promise.resolve(EMBEDDED_DATA.manifest ?? { exams: [] })
-    : fetch(`${DATA_BASE}/manifest.json?t=${Date.now()}`, { cache: "no-store" })
-        .then((r) => (r.ok ? r.json() : Promise.reject(new Error("暂无已发布的考试数据"))));
-  manifestPromise
-    .then((manifest) => {
-      for (const exam of manifest.exams ?? []) {
-        examSelect.appendChild(
-          el(
-            "option",
-            { value: exam.id },
-            `${exam.exam_name} · ${exam.subject}（${formatTime(exam.exam_time)}）`
-          )
-        );
-      }
-      if (EMBEDDED_DATA) {
-        hint.textContent = `数据已随页面下载到本地（生成于 ${formatTime(EMBEDDED_DATA.generated_at)}），无需联网查询成绩。`;
-      }
-    })
-    .catch((err) => {
-      hint.textContent = `考试列表加载失败：${err.message}`;
-    });
+  // 考试索引来自随页面一次性下载到本地的内嵌数据，无外部请求
+  const manifest = EMBEDDED_DATA ? EMBEDDED_DATA.manifest ?? { exams: [] } : { exams: [] };
+  for (const exam of manifest.exams ?? []) {
+    examSelect.appendChild(
+      el(
+        "option",
+        { value: exam.id },
+        `${exam.exam_name} · ${exam.subject}（${formatTime(exam.exam_time)}）`
+      )
+    );
+  }
+  hint.textContent = EMBEDDED_DATA
+    ? `数据已随页面下载到本地（生成于 ${formatTime(EMBEDDED_DATA.generated_at)}），无需联网查询成绩。`
+    : "当前页面尚未包含成绩数据，请稍后刷新或联系老师。";
 
   card.querySelector("form").addEventListener("submit", async (ev) => {
     ev.preventDefault();
@@ -399,21 +585,9 @@ function renderStudent(container) {
 
     resultBox.appendChild(el("div", { className: "alert info" }, "正在查询…"));
     try {
+      if (!EMBEDDED_DATA) throw new Error("页面尚未包含成绩数据，请刷新页面或联系老师");
       const digest = await sha256Hex(examNo);
-      let record = null;
-      if (EMBEDDED_DATA) {
-        record = EMBEDDED_DATA.records?.[digest] ?? null;
-      } else {
-        const res = await fetch(`${DATA_BASE}/records/${digest}.json?v=${Date.now()}`, {
-          cache: "no-store",
-        });
-        if (res.status === 404) {
-          record = null;
-        } else {
-          if (!res.ok) throw new Error(`加载成绩失败（${res.status}）`);
-          record = await res.json();
-        }
-      }
+      const record = EMBEDDED_DATA.records?.[digest] ?? null;
       if (!record) {
         resultBox.replaceChildren(
           el("div", { className: "alert warn" }, "未查询到该考号对应的成绩，请核对考号或稍后再试。")
@@ -502,7 +676,7 @@ function renderStudent(container) {
 }
 
 // ===== web/js/teacher.js =====
-// 教师端：登录、创建考试、CSV 上传预览与导入（姓名在数据库内转为花名册序号）、发布/撤回
+// 教师端：登录、创建考试（班级固定）、CSV / Excel 报告导入预览（姓名在库内转为花名册序号）、发布/撤回
 const api = { signIn, signOut, getSession, listExams, createExam, importScores, setExamStatus, getSyncJob };
 
 function downloadTemplate() {
@@ -569,9 +743,6 @@ function renderWorkspace(container, session) {
   const nameInput = el("input", { className: "input", placeholder: "如：2026 秋季学期期中考试" });
   const timeInput = el("input", { className: "input", type: "datetime-local" });
   const subjectInput = el("input", { className: "input", placeholder: "如：数学" });
-  const semesterInput = el("input", { className: "input", placeholder: "如：2026 秋季" });
-  const gradeInput = el("input", { className: "input", placeholder: "如：高一" });
-  const scopeInput = el("input", { className: "input", placeholder: "如：2026级3班（跨考试固定序号的作用域）" });
   const fullScoreInput = el("input", { className: "input", type: "number", step: "0.5", min: "1", value: "100" });
 
   const createForm = el(
@@ -581,9 +752,7 @@ function renderWorkspace(container, session) {
     el("label", { className: "field" }, el("span", { text: "考试时间 *" }), timeInput),
     el("label", { className: "field" }, el("span", { text: "科目 *" }), subjectInput),
     el("label", { className: "field" }, el("span", { text: "满分 *" }), fullScoreInput),
-    el("label", { className: "field" }, el("span", { text: "学期" }), semesterInput),
-    el("label", { className: "field" }, el("span", { text: "年级" }), gradeInput),
-    el("label", { className: "field full" }, el("span", { text: "花名册作用域 *" }), scopeInput),
+    el("div", { className: "full" }, el("p", { className: "hint" }, `固定班级：${FIXED_CLASS}（全系统统一，无需填写；序号在该班级内跨考试固定）`)),
     el("div", { className: "full" }, el("button", { className: "btn primary", type: "submit" }, "创建考试（草稿）"))
   );
 
@@ -596,70 +765,117 @@ function renderWorkspace(container, session) {
   }
 
   function renderImportPanel(exam) {
-    const fileInput = el("input", { className: "input", type: "file", accept: ".csv,text/csv" });
+    const fileInput = el("input", { className: "input", type: "file", accept: ".csv,.txt,.xlsx,text/csv" });
     const preview = el("div", { className: "stack" });
     let parsed = null;
+    let state = null;
+    let scoreColumn = null;
 
-    fileInput.addEventListener("change", async () => {
-      parsed = null;
+    function renderPreview() {
       preview.replaceChildren();
-      const file = fileInput.files?.[0];
-      if (!file) return;
+      if (!state) return;
+      const auto = state.columns.score;
+      const chosen = scoreColumn ?? auto;
+
+      const options = [el("option", { value: "-1" }, "— 请选择分数所在列 —")];
+      for (let i = 0; i < state.header.length; i++) {
+        if (!state.header[i]) continue;
+        options.push(el("option", { value: String(i) }, `${colIndexToLetters(i)} 列：${state.header[i]}`));
+      }
+      const scoreSelect = el("select", { className: "select" }, ...options);
+      scoreSelect.value = String(chosen);
+      scoreSelect.addEventListener("change", () => {
+        scoreColumn = Number(scoreSelect.value);
+        renderPreview();
+      });
+
+      const colsInfo = [
+        `考号 ${colIndexToLetters(state.columns.exam_no)}`,
+        `姓名 ${colIndexToLetters(state.columns.name)}`,
+        `分数 ${auto >= 0 ? colIndexToLetters(auto) : "未识别"}`,
+      ].join(" · ");
+      preview.appendChild(
+        el("div", { className: "alert info" },
+          `已定位表头：第 ${state.headerRow + 1} 行（${colsInfo}）。班级固定为 ${FIXED_CLASS}，无需在报告中填写。`)
+      );
+      preview.appendChild(
+        el("label", { className: "field" }, el("span", { text: "分数列（Excel 报告列名不规范时可手动指定）" }), scoreSelect)
+      );
+
+      if (chosen < 0) {
+        parsed = null;
+        preview.appendChild(el("div", { className: "alert warn" }, "未自动识别分数列，请在上方选择分数所在列后继续。"));
+        return;
+      }
+
+      let result;
       try {
-        const text = await file.text();
-        const result = rowsToImportData(parseCsv(text), exam.full_score);
-        parsed = result.data;
-        const errors = result.errors.slice(0, 10);
+        result = rowsToImportData(state, exam.full_score, { scoreColumn: chosen });
+      } catch (err) {
+        parsed = null;
+        preview.appendChild(el("div", { className: "alert error" }, err.message));
+        return;
+      }
+      parsed = result.errors.length ? null : result.data;
+      const errors = result.errors.slice(0, 10);
+      preview.appendChild(
+        el(
+          "div",
+          { className: errors.length ? "alert error" : "alert success" },
+          errors.length
+            ? `发现 ${result.errors.length} 处校验错误（显示前 10 条），请修正后再导入：\n${errors.join("\n")}`
+            : `校验通过，共 ${result.data.length} 条成绩。导入时姓名将在数据库内转换为「${FIXED_CLASS}」的固定花名册序号。`
+        )
+      );
+      if (!errors.length) {
+        const rows = result.data.slice(0, 10).map((r) =>
+          el(
+            "tr",
+            {},
+            el("td", { text: r.exam_no }),
+            el("td", { text: r.name }),
+            el("td", { className: "num", text: String(r.score) }),
+            el("td", { className: "num", text: r.rank ?? "-" })
+          )
+        );
         preview.appendChild(
           el(
             "div",
-            { className: errors.length ? "alert error" : "alert success" },
-            errors.length
-              ? `发现 ${result.errors.length} 处校验错误（显示前 10 条），请修正后再导入：\n${errors.join("\n")}`
-              : `校验通过，共 ${result.data.length} 条成绩。导入时姓名将在数据库内转换为「${exam.roster_scope}」的固定花名册序号。`
+            { className: "table-wrap" },
+            el(
+              "table",
+              {},
+              el("thead", {}, el("tr", {}, ...["考号", "姓名（不入库）", "分数", "名次"].map((h) => el("th", { text: h })))),
+              el("tbody", {}, ...rows)
+            )
           )
         );
-        if (!errors.length) {
-          const rows = result.data.slice(0, 10).map((r) =>
-            el(
-              "tr",
-              {},
-              el("td", { text: r.exam_no }),
-              el("td", { text: r.name }),
-              el("td", { className: "num", text: String(r.score) }),
-              el("td", { text: r.class_name || "-" }),
-              el("td", { className: "num", text: r.rank ?? "-" })
-            )
-          );
-          preview.appendChild(
-            el(
-              "div",
-              { className: "table-wrap" },
-              el(
-                "table",
-                {},
-                el("thead", {}, el("tr", {}, ...["考号", "姓名（不入库）", "分数", "班级", "名次"].map((h) => el("th", { text: h })))),
-                el("tbody", {}, ...rows)
-              )
-            )
-          );
-          preview.appendChild(
-            el(
-              "p",
-              { className: "hint" },
-              result.data.length > 10 ? `仅预览前 10 行，导入将处理全部 ${result.data.length} 行。` : ""
-            )
-          );
-        }
+        preview.appendChild(
+          el("p", { className: "hint" }, result.data.length > 10 ? `仅预览前 10 行，导入将处理全部 ${result.data.length} 行。` : "")
+        );
+      }
+    }
+
+    fileInput.addEventListener("change", async () => {
+      parsed = null;
+      state = null;
+      scoreColumn = null;
+      preview.replaceChildren();
+      const file = fileInput.files?.[0];
+      if (!file) return;
+      preview.appendChild(el("div", { className: "alert info" }, "正在解析文件…"));
+      try {
+        state = await readImportFile(file);
+        renderPreview();
       } catch (err) {
-        preview.appendChild(el("div", { className: "alert error" }, err.message));
+        preview.replaceChildren(el("div", { className: "alert error" }, err.message));
       }
     });
 
     const importBtn = el("button", { className: "btn primary", type: "button" }, "确认导入成绩");
     importBtn.addEventListener("click", async () => {
       if (!parsed) {
-        showNotice("请先选择并通过校验的 CSV 文件", "warn");
+        showNotice("请先选择通过校验的 CSV / Excel 文件", "warn");
         return;
       }
       importBtn.disabled = true;
@@ -689,7 +905,8 @@ function renderWorkspace(container, session) {
           el("button", { className: "btn ghost", type: "button", onClick: () => importArea.replaceChildren() }, "取消")
         ),
         el("div", { className: "actions" }, el("button", { className: "btn ghost", type: "button", onClick: downloadTemplate }, "下载 CSV 模板")),
-        el("label", { className: "field" }, el("span", { text: "选择 CSV 文件（UTF-8）" }), fileInput),
+        el("label", { className: "field" }, el("span", { text: "选择成绩文件（CSV UTF-8 或 Excel .xlsx 报告）" }), fileInput),
+        el("p", { className: "hint" }, "Excel 报告无需整理：自动在前 30 行内定位含「考号 / 姓名」的表头行，跳过标题、制表说明与空行；分数列若无法识别可手动指定。旧版 .xls 请先另存为 .xlsx。"),
         preview,
         el("div", { className: "actions" }, importBtn)
       )
@@ -796,9 +1013,7 @@ function renderWorkspace(container, session) {
         exam_name: nameInput.value.trim(),
         exam_time: new Date(timeInput.value).toISOString(),
         subject: subjectInput.value.trim(),
-        semester: semesterInput.value.trim() || null,
-        grade: gradeInput.value.trim() || null,
-        roster_scope: scopeInput.value.trim(),
+        roster_scope: FIXED_CLASS,
         full_score: Number(fullScoreInput.value),
       });
       showNotice("考试创建成功（草稿态），现在可以导入成绩。", "success");
