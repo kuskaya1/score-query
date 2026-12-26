@@ -62,7 +62,7 @@ sandbox.globalThis = sandbox;
 vm.createContext(sandbox);
 new vm.Script(
   script +
-    "\nglobalThis.__API__ = { normalizeName, normalizeExamNo, sha256Hex, parseCsv, rowsToImportData, buildCsvTemplate, el, formatTime, statusText, parseXlsx, parseXlsxSheets, analyzeImportRows, analyzeImportWorkbook, locateHeaderRow, detectColumns, normalizeHeaderCell, colIndexToLetters, readImportFile, FIXED_CLASS };"
+    "\nglobalThis.__API__ = { normalizeName, normalizeExamNo, sha256Hex, parseCsv, rowsToImportData, buildCsvTemplate, el, formatTime, statusText, parseXlsx, parseXlsxSheets, analyzeImportRows, analyzeImportWorkbook, locateHeaderRow, detectColumns, normalizeHeaderCell, colIndexToLetters, readImportFile, toLocalInput, beijingInputToIso, api, FIXED_CLASS };"
 ).runInContext(sandbox);
 
 const api = sandbox.__API__;
@@ -88,15 +88,16 @@ test("姓名与考号标准化规则与 SQL 端一致", () => {
   assert.equal(api.normalizeExamNo("ａｂ-12"), "AB-12");
 });
 
-test("行校验捕获重复考号、超满分与公式注入", () => {
+test("行校验捕获重复姓名、超满分与公式注入；考号留空由名单重分配", () => {
   const rows = api.parseCsv(api.buildCsvTemplate());
   const ok = api.rowsToImportData(rows, 100);
   assert.equal(ok.errors.length, 0);
   assert.equal(ok.data.length, 2);
-  assert.equal(ok.data[0].exam_no, "20260001");
-  assert.equal(ok.data[0].name, "张三");
+  assert.equal(ok.data[0].exam_no, "");
+  assert.equal(ok.data[0].name, "刘语萱");
+  assert.equal(ok.data[1].exam_no, "");
 
-  const bad = api.parseCsv("考号,姓名,分数\n20260001,张三,88\n20260001,李四,120\n=1+1,王五,90\n");
+  const bad = api.parseCsv("姓名,分数\n刘语萱,88\n刘语萱,120\n=1+1,90\n");
   const result = api.rowsToImportData(bad, 100);
   assert.ok(result.errors.some((e) => e.includes("重复")));
   assert.ok(result.errors.some((e) => e.includes("0 ~ 100")));
@@ -188,9 +189,10 @@ test("xlsx 报告：解压 ZIP、定位表头行并映射到导入数据", async
   assert.equal(result.errors.length, 0);
   assert.equal(result.data.length, 2);
   assert.deepEqual(JSON.parse(JSON.stringify(result.data[0])), {
-    exam_no: "20260001", name: "张&三", score: 88,
+    exam_no: "", name: "张&三", score: 88,
     class_name: api.FIXED_CLASS, rank: 1, remark: null,
   });
+  assert.equal(result.data[1].exam_no, ""); // 成绩单里的考号列一律不采信
 });
 
 test("CSV 与 Excel 报告共用表头识别，分数列可手动覆盖", () => {
@@ -226,7 +228,7 @@ test("多工作表 + 多科成绩单：自动选工作表并按考试科目挑�
       '<c r="D2" t="s"><v>4</v></c><c r="E2" t="s"><v>5</v></c><c r="F2" t="s"><v>6</v></c></row>' +
       '<row r="3"><c r="A3" t="s"><v>7</v></c><c r="B3" t="s"><v>8</v></c><c r="C3"><v>80</v></c>' +
       '<c r="D3"><v>95</v></c><c r="E3"><v>77</v></c><c r="F3"><v>1</v></c></row>' +
-      '<row r="4"><c r="A4" t="s"><v>9</v></c><c r="B4" t="s"><v>8</v></c><c r="C4"><v>85</v></c>' +
+      '<row r="4"><c r="A4" t="s"><v>9</v></c><c r="B4" t="s"><v>9</v></c><c r="C4"><v>85</v></c>' +
       '<c r="D4"><v>91</v></c><c r="E4"><v>88</v></c><c r="F4"><v>2</v></c></row>' +
       "</sheetData></worksheet>",
   };
@@ -247,14 +249,101 @@ test("多工作表 + 多科成绩单：自动选工作表并按考试科目挑�
   assert.equal(r.data[0].score, 95);
   assert.equal(r.data[1].score, 91);
   assert.equal(r.data[0].class_name, "高三19");
+  assert.equal(r.data[0].exam_no, "");
 });
 
-test("无姓名列的成绩单：用考号生成固定花名册序号", () => {
+test("无姓名列的成绩单被拒绝：考号不再采信", () => {
   const rows = [["考号", "语文"], ["20260001", "90"], ["20260002", "85"]];
   const state = api.analyzeImportRows(rows, { subject: "语文" });
   assert.equal(state.columns.name, -1);
   assert.equal(state.columns.score, 1);
+  assert.throws(() => api.rowsToImportData(state, 100), /必须包含「姓名」列/);
+});
+
+// ===== 仅有姓名列（无考号）的成绩单 =====
+// 考号留空交由数据库 resolve_exam_no 按姓名反查；表头定位放宽到姓名列
+const NAME_ONLY_ROWS = [
+  ["姓名", "总分", "客观题", "主观题", "1", "2", "3", "4"],
+  ["刘语萱", "78", "25", "53", "25", "10", "40", "3"],
+];
+
+test("仅姓名成绩单：表头定位、分数列与考号留空", () => {
+  assert.equal(api.locateHeaderRow(NAME_ONLY_ROWS), 0);
+  const state = api.analyzeImportRows(NAME_ONLY_ROWS, { subject: "总分" });
+  assert.equal(state.columns.exam_no, -1);
+  assert.equal(state.columns.name, 0);
+  assert.equal(state.columns.score, 1);
+  assert.equal(state.dataRows, 1);
   const r = api.rowsToImportData(state, 100);
   assert.equal(r.errors.length, 0);
-  assert.equal(r.data[0].name, "20260001");
+  assert.equal(r.data.length, 1);
+  assert.equal(r.data[0].exam_no, "");   // 由数据库按姓名反查补全
+  assert.equal(r.data[0].name, "刘语萱");
+  assert.equal(r.data[0].score, 78);
+  assert.equal(r.data[0].class_name, "高三19");
+});
+
+test("仅姓名成绩单：姓名重复与姓名为空被拦截", () => {
+  const dup = api.rowsToImportData([["姓名", "分数"], ["刘语萱", "78"], ["刘语萱", "90"]], 100);
+  assert.ok(dup.errors.some((e) => e.includes("姓名 刘语萱 重复")));
+  const blank = api.rowsToImportData([["姓名", "分数"], ["", "78"]], 100);
+  assert.ok(blank.errors.some((e) => e.includes("姓名为空")));
+  assert.ok(blank.errors.some((e) => e.includes("无考号列时无法反查考号")));
+});
+
+test("既无考号也无姓名时拒绝导入", () => {
+  assert.throws(() => api.rowsToImportData([["分数"], ["88"]], 100), /未识别成绩单/);
+});
+
+test("说明行含「姓名」字样不会被误判为表头", () => {
+  const rows = [["本次考试姓名统计"], ["姓名", "总分"], ["刘语萱", "78"]];
+  assert.equal(api.locateHeaderRow(rows), 1);
+  const state = api.analyzeImportRows(rows);
+  assert.equal(state.headerRow, 1);
+  assert.equal(state.columns.exam_no, -1);
+  assert.equal(api.rowsToImportData(state, 100).data[0].name, "刘语萱");
+});
+
+test("xlsx 仅姓名成绩单（数字表头/多列数值）可走完整解析链路", async () => {
+  const files = {
+    "xl/workbook.xml": '<?xml version="1.0"?><workbook><sheets><sheet name="Sheet1" sheetId="1" r:id="rId1"/><sheet name="Sheet2" sheetId="2" r:id="rId2"/></sheets></workbook>',
+    "xl/_rels/workbook.xml.rels": '<?xml version="1.0"?><Relationships>' +
+      '<Relationship Id="rId1" Type="x" Target="worksheets/sheet1.xml"/>' +
+      '<Relationship Id="rId2" Type="x" Target="worksheets/sheet2.xml"/></Relationships>',
+    "xl/sharedStrings.xml": '<?xml version="1.0"?><sst>' +
+      '<si><t>姓名</t></si><si><t>总分</t></si><si><t>客观题</t></si><si><t>主观题</t></si><si><t>刘语萱</t></si></sst>',
+    "xl/worksheets/sheet1.xml": '<?xml version="1.0"?><worksheet><sheetData>' +
+      '<row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" t="s"><v>1</v></c>' +
+      '<c r="C1" t="s"><v>2</v></c><c r="D1" t="s"><v>3</v></c>' +
+      '<c r="E1"><v>1</v></c><c r="F1"><v>2</v></c><c r="G1"><v>3</v></c><c r="H1"><v>4</v></c></row>' +
+      '<row r="2"><c r="A2" t="s"><v>4</v></c><c r="B2"><v>78</v></c><c r="C2"><v>25</v></c>' +
+      '<c r="D2"><v>53</v></c><c r="E2"><v>25</v></c><c r="F2"><v>10</v></c>' +
+      '<c r="G2"><v>40</v></c><c r="H2"><v>3</v></c></row></sheetData></worksheet>',
+    "xl/worksheets/sheet2.xml": '<?xml version="1.0"?><worksheet><sheetData/></worksheet>',
+  };
+  const buf = await makeXlsxBuffer(files, ["xl/worksheets/sheet1.xml"]);
+  const state = await api.readImportFile({ name: "新建 XLSX 工作表.xlsx", arrayBuffer: async () => buf },
+    { subject: "总分", fullScore: 100 });
+  assert.equal(state.sheetName, "Sheet1");
+  assert.equal(state.sheets.length, 1);
+  assert.equal(state.headerRow, 0);
+  assert.equal(state.columns.exam_no, -1);
+  assert.equal(state.columns.score, 1);
+  const r = api.rowsToImportData(state, 100);
+  assert.equal(r.errors.length, 0);
+  assert.deepEqual(JSON.parse(JSON.stringify(r.data[0])), {
+    exam_no: "", name: "刘语萱", score: 78,
+    class_name: "高三19", rank: null, remark: null,
+  });
+});
+
+test("学生端考号提示、CSV 模板与考试编辑/删除能力就绪", () => {
+  assert.ok(html.includes("考号为202419+学号"));
+  assert.ok(html.includes('placeholder: "请输入考号，如 20241901"'));
+  assert.ok(!api.buildCsvTemplate().includes("考号")); // 模板不再含考号列
+  assert.equal(typeof api.api.updateExam, "function");
+  assert.equal(typeof api.api.deleteExam, "function");
+  assert.ok(html.includes('className: "btn small", type: "button", onClick: () => renderEditPanel(exam)'));
+  assert.match(api.toLocalInput("2026-12-26T12:00:00Z"), /^2026-12-26T20:00$/);
+  assert.equal(new Date(api.beijingInputToIso("2026-12-26T20:00")).toISOString(), "2026-12-26T12:00:00.000Z");
 });
