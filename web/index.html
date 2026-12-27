@@ -158,9 +158,14 @@ try {
     const bytes = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
     EMBEDDED_DATA = JSON.parse(new TextDecoder().decode(bytes));
-    // 检查关键结构是否存在（防止旧版本页面或解析失败）
-    if (!EMBEDDED_DATA.manifest || !EMBEDDED_DATA.records || !Array.isArray(EMBEDDED_DATA.records)) {
-      console.error("内嵌数据结构异常：缺少 manifest 或 records");
+    // 检查关键结构是否符合 payload 约定：manifest.exams 为数组，records 为「哈希→记录」对象
+    if (
+      !EMBEDDED_DATA || typeof EMBEDDED_DATA !== "object" ||
+      !EMBEDDED_DATA.manifest || !Array.isArray(EMBEDDED_DATA.manifest.exams) ||
+      !EMBEDDED_DATA.records || typeof EMBEDDED_DATA.records !== "object" ||
+      Array.isArray(EMBEDDED_DATA.records)
+    ) {
+      console.error("内嵌数据结构异常：manifest.exams 或 records 不符合约定");
       EMBEDDED_DATA = null;
     }
   }
