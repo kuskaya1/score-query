@@ -139,8 +139,27 @@ tr:last-child td { border-bottom: none; }
   <footer class="footer">成绩数据仅按考号与花名册序号展示，不含学生姓名。</footer>
 
   <script>
-// 经典内联脚本（不使用 ES Module）：兼容校内平板 App 内嵌的旧版 WebView
-// 全局异常兜底：任何脚本错误都直接显示在页面顶部，便于在无法打开控制台的平板上定位
+function _regeneratorValues(e) { if (null != e) { var t = e["function" == typeof Symbol && Symbol.iterator || "@@iterator"], r = 0; if (t) return t.call(e); if ("function" == typeof e.next) return e; if (!isNaN(e.length)) return { next: function next() { return e && r >= e.length && (e = void 0), { value: e && e[r++], done: !e }; } }; } throw new TypeError(_typeof(e) + " is not iterable"); }
+function _regenerator() { var r, e, o = "function" == typeof Symbol ? Symbol : {}, n = o.iterator || "@@iterator", a = o.toStringTag || "@@toStringTag"; function i(o, n, a, i) { var u = n && n.prototype instanceof Generator ? n : Generator, f = Object.create(u.prototype); return _regeneratorDefine2(f, "_invoke", function (t, o, n) { var a, i, u, f = 0, p = n || [], y = !1, G = { p: 0, n: 0, v: r, a: l, f: l.bind(r, 4), d: function d(t, e) { return a = t, i = 0, u = r, G.n = e, c; } }; function l(t, o) { for (i = t, u = o, e = 0; !y && f && !n && e < p.length; e++) { var n, a = p[e], l = G.p, F = a[2]; t > 3 ? (n = F === o) && (u = a[(i = a[4]) ? 5 : (i = 3, 3)], a[4] = a[5] = r) : a[0] <= l && ((n = t < 2 && l < a[1]) ? (i = 0, G.v = o, G.n = a[1]) : l < F && (n = t < 3 || a[0] > o || o > F) && (a[4] = t, a[5] = o, G.n = F, i = 0)); } if (n || t > 1) return c; throw y = !0, o; } return function (n, p, F) { if (f > 1) throw TypeError("Generator is already running"); for (y && 1 === p && l(p, F), i = p, u = F; (e = i < 2 ? r : u) || !y;) { a || (i ? (i > 1 && (G.n = i < 3 ? -1 : u), l(i, u)) : G.v = u); try { if (f = 2, a) { if (i || (n = "next"), e = a[n]) { if (!(e = e.call(a, u))) throw TypeError("iterator result is not an object"); if (!e.done) return e; u = e.value, i < 2 && (i = 0); } else 1 === i && (e = a.return) && e.call(a), i < 2 && (u = TypeError("The iterator does not provide a '" + n + "' method"), i = 1); a = r; } else if ((e = (y = G.n < 0) ? u : t.call(o, G)) !== c) break; } catch (t) { a = r, i = 1, u = t; } finally { f = 1; } } return { value: e, done: y }; }; }(o, a, i), !0), f; } var c = {}; function Generator() {} function GeneratorFunction() {} function GeneratorFunctionPrototype() {} e = Object.getPrototypeOf; var u = [][n] ? e(e([][n]())) : (_regeneratorDefine2(e = {}, n, function () { return this; }), e), f = GeneratorFunctionPrototype.prototype = Generator.prototype = Object.create(u); function p(r) { return Object.setPrototypeOf ? Object.setPrototypeOf(r, GeneratorFunctionPrototype) : (r.__proto__ = GeneratorFunctionPrototype, _regeneratorDefine2(r, a, "GeneratorFunction")), r.prototype = Object.create(f), r; } return GeneratorFunction.prototype = GeneratorFunctionPrototype, _regeneratorDefine2(f, "constructor", GeneratorFunctionPrototype), _regeneratorDefine2(GeneratorFunctionPrototype, "constructor", GeneratorFunction), GeneratorFunction.displayName = "GeneratorFunction", _regeneratorDefine2(GeneratorFunctionPrototype, a, "GeneratorFunction"), _regeneratorDefine2(f), _regeneratorDefine2(f, a, "Generator"), _regeneratorDefine2(f, n, function () { return this; }), _regeneratorDefine2(f, "toString", function () { return "[object Generator]"; }), (_regenerator = function _regenerator() { return { w: i, m: p }; })(); }
+function _regeneratorDefine2(e, r, n, t) { var i = Object.defineProperty; try { i({}, "", {}); } catch (e) { i = 0; } _regeneratorDefine2 = function _regeneratorDefine(e, r, n, t) { function o(r, n) { _regeneratorDefine2(e, r, function (e) { return this._invoke(r, n, e); }); } r ? i ? i(e, r, { value: n, enumerable: !t, configurable: !t, writable: !t }) : e[r] = n : (o("next", 0), o("throw", 1), o("return", 2)); }, _regeneratorDefine2(e, r, n, t); }
+function _toConsumableArray(t) { var m = _iterableToArray(t); return m === t ? _arrayLikeToArray(t) : m || _unsupportedIterableToArray(t) || _nonIterableSpread(); }
+function _nonIterableSpread() { throw new TypeError("Invalid attempt to spread non-iterable instance.\nIn order to be iterable, non-array objects must have a [Symbol.iterator]() method."); }
+function _iterableToArray(r) { var e = "undefined" != typeof Symbol && r[Symbol.iterator] || r["@@iterator"]; if (Array.isArray(r) && (null == e || e === ("undefined" != typeof Symbol && [][Symbol.iterator]) || e === []["@@iterator"])) return r; if (null != e) { for (var t, o = [], a = e.call(r); !(t = a.next()).done;) o.push(t.value); return o; } }
+function _callSpread(a, e, l) { return a.apply(e, l); }
+function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbols) { var o = Object.getOwnPropertySymbols(e); r && (o = o.filter(function (r) { return Object.getOwnPropertyDescriptor(e, r).enumerable; })), t.push.apply(t, o); } return t; }
+function _objectSpread(r) { for (var t = 1; t < arguments.length; t++) { var o = null != arguments[t] ? arguments[t] : {}; t % 2 ? ownKeys(Object(o), !0).forEach(function (t) { _defineProperty(r, t, o[t]); }) : Object.getOwnPropertyDescriptors ? Object.defineProperties(r, Object.getOwnPropertyDescriptors(o)) : ownKeys(Object(o)).forEach(function (e) { Object.defineProperty(r, e, Object.getOwnPropertyDescriptor(o, e)); }); } return r; }
+function _defineProperty(r, t, o) { return (t = _toPropertyKey(t)) in r ? Object.defineProperty(r, t, { value: o, enumerable: !0, configurable: !0, writable: !0 }) : r[t] = o, r; }
+function _toPropertyKey(r) { var o = _toPrimitive(r, "string"); return "symbol" == _typeof(o) ? o : o + ""; }
+function _toPrimitive(t, e) { if ("object" != _typeof(t) && "function" != typeof t || !t) return t; for (var i, o, r = _toPrimitive.call, n = "undefined" != typeof Symbol && null != (i = t[Symbol.toPrimitive]), f = n ? 1 : 2; f--;) if ((n || "function" == typeof (i = "string" === e == !f ? t.valueOf : t.toString)) && ("object" != _typeof(o = n ? r.call(i, t, e || "default") : r.call(i, t)) && "function" != typeof o || !o)) return o; throw new TypeError(n ? "@@toPrimitive must return a primitive value." : "Cannot convert object to primitive value"); }
+function asyncGeneratorStep(n, t, e, r, o, a, c) { try { var i = n[a](c), u = i.value; } catch (n) { return void e(n); } i.done ? t(u) : Promise.resolve(u).then(r, o); }
+function _asyncToGenerator(n) { return function () { var t = this, e = arguments; return new Promise(function (r, o) { var a = n.apply(t, e); function _next(n) { asyncGeneratorStep(a, r, o, _next, _throw, "next", n); } function _throw(n) { asyncGeneratorStep(a, r, o, _next, _throw, "throw", n); } _next(void 0); }); }; }
+function _slicedToArray(e, i) { return _iterableToArrayLimit(e, i) || _unsupportedIterableToArray(e, i) || _nonIterableRest(); }
+function _nonIterableRest() { throw new TypeError("Invalid attempt to destructure non-iterable instance.\nIn order to be iterable, non-array objects must have a [Symbol.iterator]() method."); }
+function _iterableToArrayLimit(r, l) { var t = null == r ? null : "undefined" != typeof Symbol && r[Symbol.iterator] || r["@@iterator"]; if (Array.isArray(r) && (null == t || t === ("undefined" != typeof Symbol && [][Symbol.iterator]) || t === []["@@iterator"])) return r; if (null != t) { var e, n, i, a, o = [], u = !0, f = !1; try { if (i = (t = t.call(r)).next, 0 === l) { if (Object(t) !== t) return; u = !1; } else for (; !(u = (e = i.call(t)).done) && (o.push(e.value), o.length !== l); u = !0); } catch (r) { f = !0, n = r; } finally { try { if (!u && null != (a = t.return) && (a = a.call(t), Object(a) !== a)) return; } finally { if (f) throw n; } } return o; } }
+function _createForOfIteratorHelper(e, t) { var _n = "undefined" != typeof Symbol && e[Symbol.iterator] || e["@@iterator"]; if (!_n) { if (Array.isArray(e) || (_n = _unsupportedIterableToArray(e)) || t && e && "number" == typeof e.length) { _n && (e = _n); var o = 0, F = function F() {}; return { s: F, n: function n() { return o >= e.length ? { done: !0 } : { done: !1, value: e[o++] }; }, e: function e(r) { throw r; }, f: F }; } throw new TypeError("Invalid attempt to iterate non-iterable instance.\nIn order to be iterable, non-array objects must have a [Symbol.iterator]() method."); } var a, i, u = !0; return { s: function s() { _n = _n.call(e); }, n: function n() { u = !0; var r = _n.next(); return r.done ? { done: !0 } : { value: r.value, done: u = !1 }; }, e: function e(r) { a = !0, i = r; }, f: function f() { try { if (!u) { var r = _n.return; if (null != r && (r = r.call(_n), Object(r) !== r)) throw TypeError("iterator result is not an object"); } } finally { if (a) throw i; } } }; }
+function _unsupportedIterableToArray(t, e) { if (t) { if ("string" == typeof t) return _arrayLikeToArray(t, e); var o = {}.toString.call(t).slice(8, -1); return "Object" === o && t.constructor && (o = t.constructor.name), "Map" === o || "Set" === o ? Array.from(t) : "Arguments" === o || /^(?:Ui|I)nt(?:8|16|32)(?:Clamped)?Array$/.test(o) ? _arrayLikeToArray(t, e) : void 0; } }
+function _arrayLikeToArray(r, a) { (null == a || a > r.length) && (a = r.length); for (var e = 0, n = Array(a); e < a; e++) n[e] = r[e]; return n; }
+function _typeof(o) { "@babel/helpers - typeof"; return _typeof = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function (o) { return typeof o; } : function (o) { return o && "function" == typeof Symbol && o.constructor === Symbol && o !== Symbol.prototype ? "symbol" : typeof o; }, _typeof(o); }
 window.addEventListener("error", function (e) {
   try {
     var box = document.getElementById("compat-error-box");
@@ -156,77 +175,62 @@ window.addEventListener("error", function (e) {
 window.addEventListener("unhandledrejection", function (e) {
   try {
     var r = e.reason;
-    window.dispatchEvent(new ErrorEvent("error", { message: (r && r.message) || String(r || "未知异步错误") }));
+    window.dispatchEvent(new ErrorEvent("error", {
+      message: r && r.message || String(r || "未知异步错误")
+    }));
   } catch (_) {}
 });
-
-// 兼容老 WebView：String.prototype.normalize 可能不存在
 function nfkc(raw) {
-  const s = String(raw ?? "");
+  var s = String(raw !== null && raw !== void 0 ? raw : "");
   return typeof s.normalize === "function" ? s.normalize("NFKC") : s;
 }
-
-// 纯 JS Base64 → UTF-8 字符串：不依赖 atob / TextDecoder / TypedArray
 function decodeBase64Utf8(b64) {
   try {
     if (typeof atob === "function" && typeof TextDecoder === "function") {
-      const bin = atob(b64);
-      const bytes = new Uint8Array(bin.length);
-      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-      return new TextDecoder().decode(bytes);
+      var bin = atob(b64);
+      var _bytes = new Uint8Array(bin.length);
+      for (var _i = 0; _i < bin.length; _i++) _bytes[_i] = bin.charCodeAt(_i);
+      return new TextDecoder().decode(_bytes);
     }
-  } catch (_) { /* 回退到纯 JS 实现 */ }
-  const abc = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-  const src = String(b64).replace(/\s/g, "");
-  const bytes = [];
-  let acc = 0, bits = 0;
-  for (let i = 0; i < src.length; i++) {
-    const idx = abc.indexOf(src[i]);
-    if (idx < 0) { if (src[i] === "=") break; continue; }
-    acc = (acc << 6) | idx;
+  } catch (_) {}
+  var abc = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+  var src = String(b64).replace(/\s/g, "");
+  var bytes = [];
+  var acc = 0,
+    bits = 0;
+  for (var _i2 = 0; _i2 < src.length; _i2++) {
+    var idx = abc.indexOf(src[_i2]);
+    if (idx < 0) {
+      if (src[_i2] === "=") break;
+      continue;
+    }
+    acc = acc << 6 | idx;
     bits += 6;
-    if (bits >= 8) { bits -= 8; bytes.push((acc >>> bits) & 0xff); }
+    if (bits >= 8) {
+      bits -= 8;
+      bytes.push(acc >>> bits & 0xff);
+    }
   }
-  let out = "", i = 0;
+  var out = "",
+    i = 0;
   while (i < bytes.length) {
-    const c = bytes[i++];
-    if (c < 0x80) out += String.fromCharCode(c);
-    else if (c < 0xe0) out += String.fromCharCode(((c & 0x1f) << 6) | (bytes[i++] & 0x3f));
-    else if (c < 0xf0) out += String.fromCharCode(((c & 0x0f) << 12) | ((bytes[i++] & 0x3f) << 6) | (bytes[i++] & 0x3f));
-    else {
-      const cp = (((c & 0x07) << 18) | ((bytes[i++] & 0x3f) << 12) | ((bytes[i++] & 0x3f) << 6) | (bytes[i++] & 0x3f)) - 0x10000;
+    var c = bytes[i++];
+    if (c < 0x80) out += String.fromCharCode(c);else if (c < 0xe0) out += String.fromCharCode((c & 0x1f) << 6 | bytes[i++] & 0x3f);else if (c < 0xf0) out += String.fromCharCode((c & 0x0f) << 12 | (bytes[i++] & 0x3f) << 6 | bytes[i++] & 0x3f);else {
+      var cp = ((c & 0x07) << 18 | (bytes[i++] & 0x3f) << 12 | (bytes[i++] & 0x3f) << 6 | bytes[i++] & 0x3f) - 0x10000;
       out += String.fromCharCode(0xd800 + (cp >> 10), 0xdc00 + (cp & 0x3ff));
     }
   }
   return out;
 }
-
-// ============================================================================
-// 部署前只需修改下面两行：填入你的 Supabase 项目 URL 与 anon public key
-// 注意：service_role key 绝不能填在这里！
-// ============================================================================
-const SUPABASE_URL = "https://bozeuaxbuqcpwwoctakg.supabase.co";
-const SUPABASE_ANON_KEY = "sb_publishable_jf2Lbf1xNuurU-lzb0dn8w_xfx1PylQ";
-// 班级固定：整个系统只服务这一个班级，教师无需也不能在界面上更改。
-// 该值同时用作花名册作用域（姓名→序号跨考试固定）与成绩里的班级名。
-// 若确实要换班级，只改这一行；已发布的考试不要中途改，否则同一学生会分配新序号。
-const FIXED_CLASS = "高三19";
-
-// ===== 内嵌成绩数据（单文件下载链路） =====
-// 由 Supabase Edge Function 同步时替换下方占位符；浏览器打开本页时随 HTML
-// 一次性下载全部已发布成绩到本地，查分全程在本地完成，无外部 JSON 请求。
-const SCORE_PAYLOAD_B64 = "eyJnZW5lcmF0ZWRfYXQiOiIyMDI2LTEyLTI3VDAwOjE3OjE4LjY5MVoiLCJtYW5pZmVzdCI6eyJnZW5lcmF0ZWRfYXQiOiIyMDI2LTEyLTI3VDAwOjE3OjE4LjY5MVoiLCJleGFtcyI6W3siaWQiOiI5ZWI4YjJjNC0xNDMyLTQxNDUtODhiOC05YmE4YmQ4MTdiMTEiLCJleGFtX25hbWUiOiIyNSIsImV4YW1fdGltZSI6IjIwMjYtMTItMjZUMjM6NTI6MDArMDA6MDAiLCJzdWJqZWN0IjoiMiIsImZ1bGxfc2NvcmUiOjEwMCwidmVyc2lvbiI6M30seyJpZCI6ImI5Yjc3ODI5LTFhOWQtNDIzOC05YzY0LTIxZTI5MTNjYTQyZiIsImV4YW1fbmFtZSI6IjIwMjUiLCJleGFtX3RpbWUiOiIyMDI2LTEyLTE4VDE3OjAyOjAwKzAwOjAwIiwic3ViamVjdCI6IjU4IiwiZnVsbF9zY29yZSI6MTAwLCJ2ZXJzaW9uIjozfV19LCJyZWNvcmRzIjp7ImI2MWQyOTA5MmVhYTc1ZTY3OTc4MDkxYzA2OTEzZmRiOGUwMjlkMDY1NjU2MThmMmNkZTA5MWNlNjJmNjEwZDYiOnsic3R1ZGVudF9zZXEiOjEsInJvc3Rlcl9zY29wZSI6IumrmOS4iTE5IiwicmVjb3JkcyI6W3siZXhhbV9pZCI6IjllYjhiMmM0LTE0MzItNDE0NS04OGI4LTliYThiZDgxN2IxMSIsImV4YW1fbmFtZSI6IjI1IiwiZXhhbV90aW1lIjoiMjAyNi0xMi0yNlQyMzo1MjowMCswMDowMCIsInN1YmplY3QiOiIyIiwic2NvcmUiOjc4LCJmdWxsX3Njb3JlIjoxMDAsInJhbmsiOm51bGwsImNsYXNzX25hbWUiOiLpq5jkuIkxOSIsInJlbWFyayI6bnVsbCwic3ViX3Njb3JlcyI6W3sibGFiZWwiOiLlrqLop4LpopgiLCJzY29yZSI6MjV9LHsibGFiZWwiOiLkuLvop4LpopgiLCJzY29yZSI6NTN9LHsibGFiZWwiOiIxIiwic2NvcmUiOjI1fSx7ImxhYmVsIjoiMiIsInNjb3JlIjoxMH0seyJsYWJlbCI6IjMiLCJzY29yZSI6NDB9LHsibGFiZWwiOiI0Iiwic2NvcmUiOjN9XSwidmVyc2lvbiI6M30seyJleGFtX2lkIjoiYjliNzc4MjktMWE5ZC00MjM4LTljNjQtMjFlMjkxM2NhNDJmIiwiZXhhbV9uYW1lIjoiMjAyNSIsImV4YW1fdGltZSI6IjIwMjYtMTItMThUMTc6MDI6MDArMDA6MDAiLCJzdWJqZWN0IjoiNTgiLCJzY29yZSI6NzgsImZ1bGxfc2NvcmUiOjEwMCwicmFuayI6bnVsbCwiY2xhc3NfbmFtZSI6IumrmOS4iTE5IiwicmVtYXJrIjpudWxsLCJzdWJfc2NvcmVzIjpbeyJsYWJlbCI6IuWuouingumimCIsInNjb3JlIjoyNX0seyJsYWJlbCI6IuS4u+ingumimCIsInNjb3JlIjo1M30seyJsYWJlbCI6IjEiLCJzY29yZSI6MjV9LHsibGFiZWwiOiIyIiwic2NvcmUiOjEwfSx7ImxhYmVsIjoiMyIsInNjb3JlIjo0MH0seyJsYWJlbCI6IjQiLCJzY29yZSI6M31dLCJ2ZXJzaW9uIjozfV19fX0=";
-let EMBEDDED_DATA = null;
+var SUPABASE_URL = "https://bozeuaxbuqcpwwoctakg.supabase.co";
+var SUPABASE_ANON_KEY = "sb_publishable_jf2Lbf1xNuurU-lzb0dn8w_xfx1PylQ";
+var FIXED_CLASS = "高三19";
+var SCORE_PAYLOAD_B64 = "eyJnZW5lcmF0ZWRfYXQiOiIyMDI2LTEyLTI3VDAwOjIwOjE2LjIyNVoiLCJtYW5pZmVzdCI6eyJnZW5lcmF0ZWRfYXQiOiIyMDI2LTEyLTI3VDAwOjIwOjE2LjIyNVoiLCJleGFtcyI6W3siaWQiOiI5ZWI4YjJjNC0xNDMyLTQxNDUtODhiOC05YmE4YmQ4MTdiMTEiLCJleGFtX25hbWUiOiIyNSIsImV4YW1fdGltZSI6IjIwMjYtMTItMjZUMjM6NTI6MDArMDA6MDAiLCJzdWJqZWN0IjoiMiIsImZ1bGxfc2NvcmUiOjEwMCwidmVyc2lvbiI6M30seyJpZCI6ImI5Yjc3ODI5LTFhOWQtNDIzOC05YzY0LTIxZTI5MTNjYTQyZiIsImV4YW1fbmFtZSI6IjIwMjUiLCJleGFtX3RpbWUiOiIyMDI2LTEyLTE4VDE3OjAyOjAwKzAwOjAwIiwic3ViamVjdCI6IjU4IiwiZnVsbF9zY29yZSI6MTAwLCJ2ZXJzaW9uIjozfV19LCJyZWNvcmRzIjp7ImI2MWQyOTA5MmVhYTc1ZTY3OTc4MDkxYzA2OTEzZmRiOGUwMjlkMDY1NjU2MThmMmNkZTA5MWNlNjJmNjEwZDYiOnsic3R1ZGVudF9zZXEiOjEsInJvc3Rlcl9zY29wZSI6IumrmOS4iTE5IiwicmVjb3JkcyI6W3siZXhhbV9pZCI6IjllYjhiMmM0LTE0MzItNDE0NS04OGI4LTliYThiZDgxN2IxMSIsImV4YW1fbmFtZSI6IjI1IiwiZXhhbV90aW1lIjoiMjAyNi0xMi0yNlQyMzo1MjowMCswMDowMCIsInN1YmplY3QiOiIyIiwic2NvcmUiOjc4LCJmdWxsX3Njb3JlIjoxMDAsInJhbmsiOm51bGwsImNsYXNzX25hbWUiOiLpq5jkuIkxOSIsInJlbWFyayI6bnVsbCwic3ViX3Njb3JlcyI6W3sibGFiZWwiOiLlrqLop4LpopgiLCJzY29yZSI6MjV9LHsibGFiZWwiOiLkuLvop4LpopgiLCJzY29yZSI6NTN9LHsibGFiZWwiOiIxIiwic2NvcmUiOjI1fSx7ImxhYmVsIjoiMiIsInNjb3JlIjoxMH0seyJsYWJlbCI6IjMiLCJzY29yZSI6NDB9LHsibGFiZWwiOiI0Iiwic2NvcmUiOjN9XSwidmVyc2lvbiI6M30seyJleGFtX2lkIjoiYjliNzc4MjktMWE5ZC00MjM4LTljNjQtMjFlMjkxM2NhNDJmIiwiZXhhbV9uYW1lIjoiMjAyNSIsImV4YW1fdGltZSI6IjIwMjYtMTItMThUMTc6MDI6MDArMDA6MDAiLCJzdWJqZWN0IjoiNTgiLCJzY29yZSI6NzgsImZ1bGxfc2NvcmUiOjEwMCwicmFuayI6bnVsbCwiY2xhc3NfbmFtZSI6IumrmOS4iTE5IiwicmVtYXJrIjpudWxsLCJzdWJfc2NvcmVzIjpbeyJsYWJlbCI6IuWuouingumimCIsInNjb3JlIjoyNX0seyJsYWJlbCI6IuS4u+ingumimCIsInNjb3JlIjo1M30seyJsYWJlbCI6IjEiLCJzY29yZSI6MjV9LHsibGFiZWwiOiIyIiwic2NvcmUiOjEwfSx7ImxhYmVsIjoiMyIsInNjb3JlIjo0MH0seyJsYWJlbCI6IjQiLCJzY29yZSI6M31dLCJ2ZXJzaW9uIjozfV19fX0=";
+var EMBEDDED_DATA = null;
 try {
   if (SCORE_PAYLOAD_B64 && !SCORE_PAYLOAD_B64.startsWith("__")) {
     EMBEDDED_DATA = JSON.parse(decodeBase64Utf8(SCORE_PAYLOAD_B64));
-    // 检查关键结构是否符合 payload 约定：manifest.exams 为数组，records 为「哈希→记录」对象
-    if (
-      !EMBEDDED_DATA || typeof EMBEDDED_DATA !== "object" ||
-      !EMBEDDED_DATA.manifest || !Array.isArray(EMBEDDED_DATA.manifest.exams) ||
-      !EMBEDDED_DATA.records || typeof EMBEDDED_DATA.records !== "object" ||
-      Array.isArray(EMBEDDED_DATA.records)
-    ) {
+    if (!EMBEDDED_DATA || _typeof(EMBEDDED_DATA) !== "object" || !EMBEDDED_DATA.manifest || !Array.isArray(EMBEDDED_DATA.manifest.exams) || !EMBEDDED_DATA.records || _typeof(EMBEDDED_DATA.records) !== "object" || Array.isArray(EMBEDDED_DATA.records)) {
       console.error("内嵌数据结构异常：manifest.exams 或 records 不符合约定");
       EMBEDDED_DATA = null;
     }
@@ -235,106 +239,104 @@ try {
   console.warn("内嵌成绩数据解析失败", err);
   EMBEDDED_DATA = null;
 }
-
-// ===== web/js/csv.js =====
-// CSV 解析与标准化工具（零外部依赖）
-
 function normalizeName(raw) {
   return nfkc(raw).trim().replace(/\s+/g, "");
 }
-
 function normalizeExamNo(raw) {
   return nfkc(raw).trim().replace(/\s+/g, "").toUpperCase();
 }
-
-// 纯 JS SHA-256：HTTP / 老 WebView 等非安全上下文下 crypto.subtle 不可用，
-// 此时不能依赖 Web Crypto，否则查分会报 "Cannot read properties of undefined (reading 'digest')"。
-// 该实现与 Edge Function 的 crypto.subtle.digest("SHA-256") 结果逐字节一致。
-const SHA256_K = new Uint32Array([
-  0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
-  0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
-  0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
-  0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
-  0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
-  0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
-  0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
-  0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
-]);
-
-function sha256Pure(bytes) {
-  const h = new Uint32Array([
-    0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
-    0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19,
-  ]);
-  const bitLen = bytes.length * 8;
-  const paddedLen = Math.ceil((bytes.length + 9) / 64) * 64;
-  const data = new Uint8Array(paddedLen);
-  data.set(bytes);
-  data[bytes.length] = 0x80;
-  const dv = new DataView(data.buffer);
-  dv.setUint32(paddedLen - 8, Math.floor(bitLen / 0x100000000), false);
-  dv.setUint32(paddedLen - 4, bitLen >>> 0, false);
-
-  const w = new Uint32Array(64);
-  const rotr = (x, n) => (x >>> n) | (x << (32 - n));
-  for (let off = 0; off < paddedLen; off += 64) {
-    for (let i = 0; i < 16; i++) w[i] = dv.getUint32(off + i * 4, false);
-    for (let i = 16; i < 64; i++) {
-      const x = w[i - 15], y = w[i - 2];
-      const s0 = rotr(x, 7) ^ rotr(x, 18) ^ (x >>> 3);
-      const s1 = rotr(y, 17) ^ rotr(y, 19) ^ (y >>> 10);
-      w[i] = (w[i - 16] + s0 + w[i - 7] + s1) >>> 0;
+var SHA256_K = new Uint32Array([0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174, 0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da, 0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967, 0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070, 0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3, 0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2]);
+function sha256Hex(text) {
+  var str = String(text !== null && text !== void 0 ? text : "");
+  var bytes = [];
+  for (var i = 0; i < str.length; i++) {
+    var c = str.charCodeAt(i);
+    if (c < 0x80) bytes.push(c);else if (c < 0x800) bytes.push(0xc0 | c >> 6, 0x80 | c & 63);else if (c >= 0xd800 && c <= 0xdbff && i + 1 < str.length) {
+      var _lo = str.charCodeAt(++i);
+      var cp = 0x10000 + (c - 0xd800 << 10 | _lo - 0xdc00);
+      bytes.push(0xf0 | cp >> 18, 0x80 | cp >> 12 & 63, 0x80 | cp >> 6 & 63, 0x80 | cp & 63);
+    } else {
+      bytes.push(0xe0 | c >> 12, 0x80 | c >> 6 & 63, 0x80 | c & 63);
     }
-    let a = h[0], b = h[1], c = h[2], d = h[3];
-    let e = h[4], f = h[5], g = h[6], hh = h[7];
-    for (let i = 0; i < 64; i++) {
-      const S1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
-      const ch = (e & f) ^ (~e & g);
-      const t1 = (hh + S1 + ch + SHA256_K[i] + w[i]) >>> 0;
-      const S0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);
-      const maj = (a & b) ^ (a & c) ^ (b & c);
-      const t2 = (S0 + maj) >>> 0;
-      hh = g; g = f; f = e; e = (d + t1) >>> 0;
-      d = c; c = b; b = a; a = (t1 + t2) >>> 0;
-    }
-    h[0] = (h[0] + a) >>> 0; h[1] = (h[1] + b) >>> 0;
-    h[2] = (h[2] + c) >>> 0; h[3] = (h[3] + d) >>> 0;
-    h[4] = (h[4] + e) >>> 0; h[5] = (h[5] + f) >>> 0;
-    h[6] = (h[6] + g) >>> 0; h[7] = (h[7] + hh) >>> 0;
   }
-  const out = new Uint8Array(32);
-  const odv = new DataView(out.buffer);
-  for (let i = 0; i < 8; i++) odv.setUint32(i * 4, h[i], false);
+  var h = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
+  var bitLen = bytes.length * 8;
+  var paddedLen = Math.ceil((bytes.length + 9) / 64) * 64;
+  var data = [];
+  for (var _i3 = 0; _i3 < paddedLen; _i3++) data.push(0);
+  for (var _i4 = 0; _i4 < bytes.length; _i4++) data[_i4] = bytes[_i4];
+  data[bytes.length] = 0x80;
+  var hi = Math.floor(bitLen / 0x100000000);
+  var lo = bitLen >>> 0;
+  data[paddedLen - 8] = hi >>> 24 & 255;
+  data[paddedLen - 7] = hi >>> 16 & 255;
+  data[paddedLen - 6] = hi >>> 8 & 255;
+  data[paddedLen - 5] = hi & 255;
+  data[paddedLen - 4] = lo >>> 24 & 255;
+  data[paddedLen - 3] = lo >>> 16 & 255;
+  data[paddedLen - 2] = lo >>> 8 & 255;
+  data[paddedLen - 1] = lo & 255;
+  var w = [];
+  var rotr = function rotr(x, n) {
+    return x >>> n | x << 32 - n;
+  };
+  for (var off = 0; off < paddedLen; off += 64) {
+    for (var _i5 = 0; _i5 < 16; _i5++) {
+      var p = off + _i5 * 4;
+      w[_i5] = (data[p] << 24 | data[p + 1] << 16 | data[p + 2] << 8 | data[p + 3]) >>> 0;
+    }
+    for (var _i6 = 16; _i6 < 64; _i6++) {
+      var x = w[_i6 - 15],
+        y = w[_i6 - 2];
+      var s0 = rotr(x, 7) ^ rotr(x, 18) ^ x >>> 3;
+      var s1 = rotr(y, 17) ^ rotr(y, 19) ^ y >>> 10;
+      w[_i6] = w[_i6 - 16] + s0 + w[_i6 - 7] + s1 >>> 0;
+    }
+    var a = h[0],
+      b = h[1],
+      _c = h[2],
+      d = h[3];
+    var e = h[4],
+      f = h[5],
+      g = h[6],
+      hh = h[7];
+    for (var _i7 = 0; _i7 < 64; _i7++) {
+      var S1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
+      var ch = e & f ^ ~e & g;
+      var t1 = hh + S1 + ch + SHA256_K[_i7] + w[_i7] >>> 0;
+      var S0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);
+      var maj = a & b ^ a & _c ^ b & _c;
+      var t2 = S0 + maj >>> 0;
+      hh = g;
+      g = f;
+      f = e;
+      e = d + t1 >>> 0;
+      d = _c;
+      _c = b;
+      b = a;
+      a = t1 + t2 >>> 0;
+    }
+    h[0] = h[0] + a >>> 0;
+    h[1] = h[1] + b >>> 0;
+    h[2] = h[2] + _c >>> 0;
+    h[3] = h[3] + d >>> 0;
+    h[4] = h[4] + e >>> 0;
+    h[5] = h[5] + f >>> 0;
+    h[6] = h[6] + g >>> 0;
+    h[7] = h[7] + hh >>> 0;
+  }
+  var out = "";
+  for (var _i8 = 0; _i8 < 8; _i8++) out += ("00000000" + h[_i8].toString(16)).slice(-8);
   return out;
 }
-
-async function sha256Hex(text) {
-  const bytes = new TextEncoder().encode(text);
-  let digest;
-  try {
-    const subtle = globalThis.crypto?.subtle;
-    digest = subtle && typeof subtle.digest === "function"
-      ? new Uint8Array(await subtle.digest("SHA-256", bytes))
-      : sha256Pure(bytes);
-  } catch {
-    // 某些浏览器虽有 subtle 但禁止非安全上下文调用，直接回退到内置实现
-    digest = sha256Pure(bytes);
-  }
-  return Array.from(digest)
-    .map((b) => b.toString(16).padStart(2, "0"))
-    .join("");
-}
-
-// 解析 RFC4180 CSV，支持引号转义、CRLF/LF 与 UTF-8 BOM
 function parseCsv(text) {
-  const src = text.replace(/^\uFEFF/, "");
-  const rows = [];
-  let row = [];
-  let field = "";
-  let inQuotes = false;
-
-  for (let i = 0; i < src.length; i++) {
-    const ch = src[i];
+  var src = text.replace(/^\uFEFF/, "");
+  var rows = [];
+  var row = [];
+  var field = "";
+  var inQuotes = false;
+  for (var i = 0; i < src.length; i++) {
+    var ch = src[i];
     if (inQuotes) {
       if (ch === '"') {
         if (src[i + 1] === '"') {
@@ -355,7 +357,9 @@ function parseCsv(text) {
       if (ch === "\r" && src[i + 1] === "\n") i++;
       row.push(field);
       field = "";
-      if (row.some((c) => c.trim() !== "")) rows.push(row);
+      if (row.some(function (c) {
+        return c.trim() !== "";
+      })) rows.push(row);
       row = [];
     } else {
       field += ch;
@@ -363,137 +367,143 @@ function parseCsv(text) {
   }
   if (field !== "" || row.length > 0) {
     row.push(field);
-    if (row.some((c) => c.trim() !== "")) rows.push(row);
+    if (row.some(function (c) {
+      return c.trim() !== "";
+    })) rows.push(row);
   }
   if (inQuotes) throw new Error("CSV 引号未闭合，请检查文件格式");
   return rows;
 }
-
-const COLUMN_ALIASES = {
+var COLUMN_ALIASES = {
   exam_no: ["考号", "学号", "准考证号", "考生号", "考试号", "考籍号", "报名号", "学生编号", "考试编号", "准考证", "exam_no", "examno", "student_no"],
   name: ["姓名", "学生姓名", "考生姓名", "学生", "考生", "name", "student_name"],
   score: ["分数", "成绩", "得分", "总分", "总成绩", "成绩总分", "卷面分", "科目成绩", "score", "total_score"],
   class_name: ["班级", "班", "class", "class_name"],
   rank: ["名次", "排名", "位次", "班名次", "年级名次", "班级排名", "年级排名", "rank"],
-  remark: ["备注", "评价", "评语", "remark"],
+  remark: ["备注", "评价", "评语", "remark"]
 };
-// 这些列即使全是数字也不是分数列，数值推断分数列时需排除
-const META_HEADER_WORDS = ["序号", "编号", "考号", "学号", "准考证", "名次", "排名", "位次", "班级", "备注", "评价", "电话", "年级", "届", "日期", "年龄", "人数"];
-
-// ===== web/js/xlsx.js =====
-// 零依赖 Excel 成绩报告解析：解压 xlsx(ZIP) → 解析 OOXML → 二维数组
-// 优先用浏览器原生 DecompressionStream("deflate-raw")；不支持该格式的旧浏览器
-// 自动回退到内置的纯 JS raw-DEFLATE 解压器，不引入任何第三方库
-
+var META_HEADER_WORDS = ["序号", "编号", "考号", "学号", "准考证", "名次", "排名", "位次", "班级", "备注", "评价", "电话", "年级", "届", "日期", "年龄", "人数"];
 function decodeXmlEntities(text) {
-  return String(text ?? "")
-    .replace(/&#x([0-9a-fA-F]+);/g, (_, h) => String.fromCodePoint(parseInt(h, 16)))
-    .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(Number(d)))
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&apos;/g, "'")
-    .replace(/&amp;/g, "&");
+  return String(text !== null && text !== void 0 ? text : "").replace(/&#x([0-9a-fA-F]+);/g, function (_, h) {
+    return String.fromCodePoint(parseInt(h, 16));
+  }).replace(/&#(\d+);/g, function (_, d) {
+    return String.fromCodePoint(Number(d));
+  }).replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, "&");
 }
-
-// 纯 JS raw DEFLATE (RFC 1951) 解压：兼容不支持 DecompressionStream("deflate-raw") 的浏览器
 function inflateRaw(input) {
-  const src = input instanceof Uint8Array ? input : new Uint8Array(input);
-  const LBASE = [3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258];
-  const LEXTRA = [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0];
-  const DBASE = [1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577];
-  const DEXTRA = [0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13];
-  const CORDER = [16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15];
-  let pos = 0, bitBuf = 0, bitCnt = 0;
-  let out = new Uint8Array(Math.max(1024, src.length * 4));
-  let olen = 0;
-
+  var src = input instanceof Uint8Array ? input : new Uint8Array(input);
+  var LBASE = [3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258];
+  var LEXTRA = [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0];
+  var DBASE = [1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577];
+  var DEXTRA = [0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13];
+  var CORDER = [16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15];
+  var pos = 0,
+    bitBuf = 0,
+    bitCnt = 0;
+  var out = new Uint8Array(Math.max(1024, src.length * 4));
+  var olen = 0;
   function bits(n) {
     while (bitCnt < n) {
       if (pos >= src.length) throw new Error("xlsx 压缩数据不完整");
       bitBuf |= src[pos++] << bitCnt;
       bitCnt += 8;
     }
-    const v = bitBuf & ((1 << n) - 1);
+    var v = bitBuf & (1 << n) - 1;
     bitBuf >>>= n;
     bitCnt -= n;
     return v;
   }
   function ensure(n) {
     if (olen + n <= out.length) return;
-    let cap = out.length * 2;
+    var cap = out.length * 2;
     while (cap < olen + n) cap *= 2;
-    const next = new Uint8Array(cap);
+    var next = new Uint8Array(cap);
     next.set(out.subarray(0, olen));
     out = next;
   }
-  // 反转 canonical Huffman 码的位序，配合 LSB-first 位流逐位解码
   function buildTree(lengths) {
-    const counts = new Uint32Array(16);
-    for (const l of lengths) if (l) counts[l]++;
-    const nextCode = new Uint32Array(16);
-    let code = 0;
-    for (let l = 1; l <= 15; l++) {
-      code = (code + counts[l - 1]) << 1;
+    var counts = new Uint32Array(16);
+    var _iterator = _createForOfIteratorHelper(lengths),
+      _step;
+    try {
+      for (_iterator.s(); !(_step = _iterator.n()).done;) {
+        var _l2 = _step.value;
+        if (_l2) counts[_l2]++;
+      }
+    } catch (err) {
+      _iterator.e(err);
+    } finally {
+      _iterator.f();
+    }
+    var nextCode = new Uint32Array(16);
+    var code = 0;
+    for (var l = 1; l <= 15; l++) {
+      code = code + counts[l - 1] << 1;
       nextCode[l] = code;
     }
-    const table = new Map();
-    for (let sym = 0; sym < lengths.length; sym++) {
-      const l = lengths[sym];
-      if (!l) continue;
-      const c = nextCode[l]++;
-      let rev = 0;
-      for (let i = 0; i < l; i++) rev = (rev << 1) | ((c >> i) & 1);
-      table.set((l << 16) | rev, sym);
+    var table = new Map();
+    for (var sym = 0; sym < lengths.length; sym++) {
+      var _l = lengths[sym];
+      if (!_l) continue;
+      var c = nextCode[_l]++;
+      var rev = 0;
+      for (var i = 0; i < _l; i++) rev = rev << 1 | c >> i & 1;
+      table.set(_l << 16 | rev, sym);
     }
     return table;
   }
   function decode(tree) {
-    let code = 0;
-    for (let len = 1; len <= 15; len++) {
-      code |= bits(1) << (len - 1);
-      const sym = tree.get((len << 16) | code);
+    var code = 0;
+    for (var len = 1; len <= 15; len++) {
+      code |= bits(1) << len - 1;
+      var sym = tree.get(len << 16 | code);
       if (sym !== undefined) return sym;
     }
     throw new Error("xlsx 压缩数据损坏（Huffman 码无效）");
   }
   function fixedTrees() {
-    const l = new Uint8Array(288);
-    for (let i = 0; i < 144; i++) l[i] = 8;
-    for (let i = 144; i < 256; i++) l[i] = 9;
-    for (let i = 256; i < 280; i++) l[i] = 7;
-    for (let i = 280; i < 288; i++) l[i] = 8;
+    var l = new Uint8Array(288);
+    for (var i = 0; i < 144; i++) l[i] = 8;
+    for (var _i9 = 144; _i9 < 256; _i9++) l[_i9] = 9;
+    for (var _i0 = 256; _i0 < 280; _i0++) l[_i0] = 7;
+    for (var _i1 = 280; _i1 < 288; _i1++) l[_i1] = 8;
     return [buildTree(l), buildTree(new Uint8Array(32).fill(5))];
   }
   function dynamicTrees() {
-    const hlit = bits(5) + 257, hdist = bits(5) + 1, hclen = bits(4) + 4;
-    const clLen = new Uint8Array(19);
-    for (let i = 0; i < hclen; i++) clLen[CORDER[i]] = bits(3);
-    const clTree = buildTree(clLen);
-    const lens = [];
+    var hlit = bits(5) + 257,
+      hdist = bits(5) + 1,
+      hclen = bits(4) + 4;
+    var clLen = new Uint8Array(19);
+    for (var i = 0; i < hclen; i++) clLen[CORDER[i]] = bits(3);
+    var clTree = buildTree(clLen);
+    var lens = [];
     while (lens.length < hlit + hdist) {
-      const s = decode(clTree);
-      let rep = 0, val = 0;
-      if (s < 16) { lens.push(s); continue; }
+      var s = decode(clTree);
+      var rep = 0,
+        val = 0;
+      if (s < 16) {
+        lens.push(s);
+        continue;
+      }
       if (s === 16) {
         if (!lens.length) throw new Error("xlsx 压缩数据损坏（码长重复无前值）");
-        rep = 3 + bits(2); val = lens[lens.length - 1];
-      } else if (s === 17) rep = 3 + bits(3);
-      else rep = 11 + bits(7);
-      for (let i = 0; i < rep; i++) lens.push(val);
+        rep = 3 + bits(2);
+        val = lens[lens.length - 1];
+      } else if (s === 17) rep = 3 + bits(3);else rep = 11 + bits(7);
+      for (var _i10 = 0; _i10 < rep; _i10++) lens.push(val);
     }
     if (lens.length > hlit + hdist) throw new Error("xlsx 压缩数据损坏（码长超长）");
     return [buildTree(lens.slice(0, hlit)), buildTree(lens.slice(hlit))];
   }
-
-  let final = 0;
+  var final = 0;
   while (!final) {
     final = bits(1);
-    const type = bits(2);
+    var type = bits(2);
     if (type === 0) {
-      bitBuf = 0; bitCnt = 0;
+      bitBuf = 0;
+      bitCnt = 0;
       if (pos + 4 > src.length) throw new Error("xlsx 压缩数据不完整");
-      const len = src[pos] | (src[pos + 1] << 8);
+      var len = src[pos] | src[pos + 1] << 8;
       pos += 4;
       ensure(len);
       out.set(src.subarray(pos, pos + len), olen);
@@ -502,493 +512,788 @@ function inflateRaw(input) {
       continue;
     }
     if (type === 3) throw new Error("xlsx 压缩数据损坏（保留块类型）");
-    const [litTree, distTree] = type === 1 ? fixedTrees() : dynamicTrees();
+    var _ref = type === 1 ? fixedTrees() : dynamicTrees(),
+      _ref2 = _slicedToArray(_ref, 2),
+      litTree = _ref2[0],
+      distTree = _ref2[1];
     while (true) {
-      const sym = decode(litTree);
-      if (sym < 256) { ensure(1); out[olen++] = sym; }
-      else if (sym === 256) break;
-      else {
-        const li = sym - 257;
+      var sym = decode(litTree);
+      if (sym < 256) {
+        ensure(1);
+        out[olen++] = sym;
+      } else if (sym === 256) break;else {
+        var li = sym - 257;
         if (li >= LBASE.length) throw new Error("xlsx 压缩数据损坏（长度码无效）");
-        const len = LBASE[li] + bits(LEXTRA[li]);
-        const ds = decode(distTree);
+        var _len = LBASE[li] + bits(LEXTRA[li]);
+        var ds = decode(distTree);
         if (ds >= DBASE.length) throw new Error("xlsx 压缩数据损坏（距离码无效）");
-        const dist = DBASE[ds] + bits(DEXTRA[ds]);
+        var dist = DBASE[ds] + bits(DEXTRA[ds]);
         if (dist > olen) throw new Error("xlsx 压缩数据损坏（回退距离越界）");
-        ensure(len);
-        for (let i = 0; i < len; i++) out[olen + i] = out[olen + i - dist];
-        olen += len;
+        ensure(_len);
+        for (var i = 0; i < _len; i++) out[olen + i] = out[olen + i - dist];
+        olen += _len;
       }
     }
   }
   return out.subarray(0, olen);
 }
-
-async function inflateZipEntry(raw) {
-  try {
-    if (typeof DecompressionStream === "undefined" || typeof Blob === "undefined" || typeof Blob.prototype.stream !== "function") {
-      return inflateRaw(raw);
-    }
-    const stream = new Blob([raw]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
-    return new Uint8Array(await new Response(stream).arrayBuffer());
-  } catch (err) {
-    // 浏览器不支持 deflate-raw（或原生解压失败）→ 纯 JS 兜底
-    return inflateRaw(raw);
-  }
+function inflateZipEntry(_x) {
+  return _inflateZipEntry.apply(this, arguments);
 }
-
-async function readZipXml(buffer) {
-  const bytes = new Uint8Array(buffer);
-  const view = new DataView(buffer);
-  let eocd = -1;
-  const min = Math.max(0, bytes.length - 65558);
-  for (let i = bytes.length - 22; i >= min; i--) {
-    if (view.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
-  }
-  if (eocd < 0) throw new Error("不是有效的 xlsx 文件（缺少 ZIP 结构）");
-  const count = view.getUint16(eocd + 10, true);
-  let off = view.getUint32(eocd + 16, true);
-  const dec = new TextDecoder();
-  const entries = new Map();
-  for (let n = 0; n < count; n++) {
-    if (off + 46 > bytes.length || view.getUint32(off, true) !== 0x02014b50) break;
-    const method = view.getUint16(off + 10, true);
-    const compSize = view.getUint32(off + 20, true);
-    const nameLen = view.getUint16(off + 28, true);
-    const extraLen = view.getUint16(off + 30, true);
-    const commentLen = view.getUint16(off + 32, true);
-    const localOff = view.getUint32(off + 42, true);
-    const name = dec.decode(bytes.subarray(off + 46, off + 46 + nameLen));
-    if (/\.xml$|\.rels$/i.test(name)) {
-      const lNameLen = view.getUint16(localOff + 26, true);
-      const lExtraLen = view.getUint16(localOff + 28, true);
-      const start = localOff + 30 + lNameLen + lExtraLen;
-      const raw = bytes.subarray(start, start + compSize);
-      let text;
-      if (method === 0) text = dec.decode(raw);
-      else if (method === 8) {
-        text = dec.decode(await inflateZipEntry(raw));
-      } else throw new Error(`xlsx 使用了不支持的压缩方式（${method}）`);
-      entries.set(name, text);
-    }
-    off += 46 + nameLen + extraLen + commentLen;
-  }
-  return entries;
+function _inflateZipEntry() {
+  _inflateZipEntry = _asyncToGenerator(_regenerator().m(function _callee11(raw) {
+    var stream, _t11, _t12, _t13;
+    return _regenerator().w(function (_context12) {
+      while (1) switch (_context12.p = _context12.n) {
+        case 0:
+          _context12.p = 0;
+          if (!(typeof DecompressionStream === "undefined" || typeof Blob === "undefined" || typeof Blob.prototype.stream !== "function")) {
+            _context12.n = 1;
+            break;
+          }
+          return _context12.a(2, inflateRaw(raw));
+        case 1:
+          stream = new Blob([raw]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+          _t11 = Uint8Array;
+          _context12.n = 2;
+          return new Response(stream).arrayBuffer();
+        case 2:
+          _t12 = _context12.v;
+          return _context12.a(2, new _t11(_t12));
+        case 3:
+          _context12.p = 3;
+          _t13 = _context12.v;
+          return _context12.a(2, inflateRaw(raw));
+      }
+    }, _callee11, null, [[0, 3]]);
+  }));
+  return _inflateZipEntry.apply(this, arguments);
 }
-
+function readZipXml(_x2) {
+  return _readZipXml.apply(this, arguments);
+}
+function _readZipXml() {
+  _readZipXml = _asyncToGenerator(_regenerator().m(function _callee12(buffer) {
+    var bytes, view, eocd, min, i, count, off, dec, entries, n, method, compSize, nameLen, extraLen, commentLen, localOff, name, lNameLen, lExtraLen, start, raw, text, _t14, _t15;
+    return _regenerator().w(function (_context13) {
+      while (1) switch (_context13.n) {
+        case 0:
+          bytes = new Uint8Array(buffer);
+          view = new DataView(buffer);
+          eocd = -1;
+          min = Math.max(0, bytes.length - 65558);
+          i = bytes.length - 22;
+        case 1:
+          if (!(i >= min)) {
+            _context13.n = 3;
+            break;
+          }
+          if (!(view.getUint32(i, true) === 0x06054b50)) {
+            _context13.n = 2;
+            break;
+          }
+          eocd = i;
+          return _context13.a(3, 3);
+        case 2:
+          i--;
+          _context13.n = 1;
+          break;
+        case 3:
+          if (!(eocd < 0)) {
+            _context13.n = 4;
+            break;
+          }
+          throw new Error("不是有效的 xlsx 文件（缺少 ZIP 结构）");
+        case 4:
+          count = view.getUint16(eocd + 10, true);
+          off = view.getUint32(eocd + 16, true);
+          dec = new TextDecoder();
+          entries = new Map();
+          n = 0;
+        case 5:
+          if (!(n < count)) {
+            _context13.n = 13;
+            break;
+          }
+          if (!(off + 46 > bytes.length || view.getUint32(off, true) !== 0x02014b50)) {
+            _context13.n = 6;
+            break;
+          }
+          return _context13.a(3, 13);
+        case 6:
+          method = view.getUint16(off + 10, true);
+          compSize = view.getUint32(off + 20, true);
+          nameLen = view.getUint16(off + 28, true);
+          extraLen = view.getUint16(off + 30, true);
+          commentLen = view.getUint16(off + 32, true);
+          localOff = view.getUint32(off + 42, true);
+          name = dec.decode(bytes.subarray(off + 46, off + 46 + nameLen));
+          if (!/\.xml$|\.rels$/i.test(name)) {
+            _context13.n = 11;
+            break;
+          }
+          lNameLen = view.getUint16(localOff + 26, true);
+          lExtraLen = view.getUint16(localOff + 28, true);
+          start = localOff + 30 + lNameLen + lExtraLen;
+          raw = bytes.subarray(start, start + compSize);
+          text = void 0;
+          if (!(method === 0)) {
+            _context13.n = 7;
+            break;
+          }
+          text = dec.decode(raw);
+          _context13.n = 10;
+          break;
+        case 7:
+          if (!(method === 8)) {
+            _context13.n = 9;
+            break;
+          }
+          _t14 = dec;
+          _t15 = _t14.decode;
+          _context13.n = 8;
+          return inflateZipEntry(raw);
+        case 8:
+          text = _t15.call(_t14, _context13.v);
+          _context13.n = 10;
+          break;
+        case 9:
+          throw new Error("xlsx \u4F7F\u7528\u4E86\u4E0D\u652F\u6301\u7684\u538B\u7F29\u65B9\u5F0F\uFF08".concat(method, "\uFF09"));
+        case 10:
+          entries.set(name, text);
+        case 11:
+          off += 46 + nameLen + extraLen + commentLen;
+        case 12:
+          n++;
+          _context13.n = 5;
+          break;
+        case 13:
+          return _context13.a(2, entries);
+      }
+    }, _callee12);
+  }));
+  return _readZipXml.apply(this, arguments);
+}
 function parseSharedStrings(xml) {
   if (!xml) return [];
-  const out = [];
-  for (const m of xml.matchAll(/<si\b[^>]*>([\s\S]*?)<\/si>/g)) {
-    let s = "";
-    for (const t of m[1].matchAll(/<t\b[^>]*>([\s\S]*?)<\/t>/g)) s += decodeXmlEntities(t[1]);
-    out.push(s);
+  var out = [];
+  var _iterator2 = _createForOfIteratorHelper(xml.matchAll(/<si\b[^>]*>([\s\S]*?)<\/si>/g)),
+    _step2;
+  try {
+    for (_iterator2.s(); !(_step2 = _iterator2.n()).done;) {
+      var m = _step2.value;
+      var s = "";
+      var _iterator3 = _createForOfIteratorHelper(m[1].matchAll(/<t\b[^>]*>([\s\S]*?)<\/t>/g)),
+        _step3;
+      try {
+        for (_iterator3.s(); !(_step3 = _iterator3.n()).done;) {
+          var t = _step3.value;
+          s += decodeXmlEntities(t[1]);
+        }
+      } catch (err) {
+        _iterator3.e(err);
+      } finally {
+        _iterator3.f();
+      }
+      out.push(s);
+    }
+  } catch (err) {
+    _iterator2.e(err);
+  } finally {
+    _iterator2.f();
   }
   return out;
 }
-
 function colLettersToIndex(letters) {
-  let n = 0;
-  for (const ch of letters.toUpperCase()) n = n * 26 + (ch.charCodeAt(0) - 64);
+  var n = 0;
+  var _iterator4 = _createForOfIteratorHelper(letters.toUpperCase()),
+    _step4;
+  try {
+    for (_iterator4.s(); !(_step4 = _iterator4.n()).done;) {
+      var ch = _step4.value;
+      n = n * 26 + (ch.charCodeAt(0) - 64);
+    }
+  } catch (err) {
+    _iterator4.e(err);
+  } finally {
+    _iterator4.f();
+  }
   return n - 1;
 }
-
 function colIndexToLetters(index) {
-  let n = index + 1;
-  let s = "";
+  var n = index + 1;
+  var s = "";
   while (n > 0) {
-    const r = (n - 1) % 26;
+    var r = (n - 1) % 26;
     s = String.fromCharCode(65 + r) + s;
     n = Math.floor((n - 1) / 26);
   }
   return s || "A";
 }
-
 function pickSheetPaths(entries) {
-  const wb = entries.get("xl/workbook.xml");
-  const rels = entries.get("xl/_rels/workbook.xml.rels");
-  const relMap = new Map();
+  var wb = entries.get("xl/workbook.xml");
+  var rels = entries.get("xl/_rels/workbook.xml.rels");
+  var relMap = new Map();
   if (rels) {
-    for (const m of rels.matchAll(/<Relationship\b[^>]*Id="([^"]+)"[^>]*Target="([^"]+)"/g)) {
-      relMap.set(m[1], m[2]);
+    var _iterator5 = _createForOfIteratorHelper(rels.matchAll(/<Relationship\b[^>]*Id="([^"]+)"[^>]*Target="([^"]+)"/g)),
+      _step5;
+    try {
+      for (_iterator5.s(); !(_step5 = _iterator5.n()).done;) {
+        var m = _step5.value;
+        relMap.set(m[1], m[2]);
+      }
+    } catch (err) {
+      _iterator5.e(err);
+    } finally {
+      _iterator5.f();
     }
   }
-  const out = [];
+  var out = [];
   if (wb) {
-    for (const m of wb.matchAll(/<sheet\b([^>]*)\/?>/g)) {
-      const attrs = m[1];
-      const name = decodeXmlEntities((attrs.match(/\bname="([^"]*)"/) || [])[1] ?? "");
-      const rid = (attrs.match(/\br:id="([^"]+)"/) || attrs.match(/\bid="([^"]+)"/) || [])[1];
-      let path = null;
-      if (rid && relMap.has(rid)) {
-        const t = relMap.get(rid);
-        path = (t.startsWith("/") ? t.slice(1) : "xl/" + t.replace(/^\.\//, "")).replace("xl/xl/", "xl/");
+    var _iterator6 = _createForOfIteratorHelper(wb.matchAll(/<sheet\b([^>]*)\/?>/g)),
+      _step6;
+    try {
+      for (_iterator6.s(); !(_step6 = _iterator6.n()).done;) {
+        var _2;
+        var _m = _step6.value;
+        var attrs = _m[1];
+        var name = decodeXmlEntities((_2 = (attrs.match(/\bname="([^"]*)"/) || [])[1]) !== null && _2 !== void 0 ? _2 : "");
+        var rid = (attrs.match(/\br:id="([^"]+)"/) || attrs.match(/\bid="([^"]+)"/) || [])[1];
+        var path = null;
+        if (rid && relMap.has(rid)) {
+          var t = relMap.get(rid);
+          path = (t.startsWith("/") ? t.slice(1) : "xl/" + t.replace(/^\.\//, "")).replace("xl/xl/", "xl/");
+        }
+        if (path && entries.has(path)) out.push({
+          name: name,
+          path: path
+        });
       }
-      if (path && entries.has(path)) out.push({ name, path });
+    } catch (err) {
+      _iterator6.e(err);
+    } finally {
+      _iterator6.f();
     }
   }
   if (!out.length) {
-    for (const key of entries.keys()) {
-      if (/^xl\/worksheets\/sheet\d+\.xml$/.test(key)) {
-        out.push({ name: key.replace(/^.*\//, "").replace(/\.xml$/, ""), path: key });
+    var _iterator7 = _createForOfIteratorHelper(entries.keys()),
+      _step7;
+    try {
+      for (_iterator7.s(); !(_step7 = _iterator7.n()).done;) {
+        var key = _step7.value;
+        if (/^xl\/worksheets\/sheet\d+\.xml$/.test(key)) {
+          out.push({
+            name: key.replace(/^.*\//, "").replace(/\.xml$/, ""),
+            path: key
+          });
+        }
       }
+    } catch (err) {
+      _iterator7.e(err);
+    } finally {
+      _iterator7.f();
     }
   }
   return out;
 }
-
 function parseSheetXml(xml, shared) {
-  const rows = [];
-  for (const rm of xml.matchAll(/<row\b[^>]*>([\s\S]*?)<\/row>/g)) {
-    const row = [];
-    for (const cm of rm[1].matchAll(/<c\b[^>]*(?:\/>|>[\s\S]*?<\/c>)/g)) {
-      const block = cm[0];
-      const gt = block.indexOf(">");
-      const attrs = block.slice(2, gt);
-      const body = block.endsWith("/>") ? "" : block.slice(gt + 1).replace(/<\/c>$/, "");
-      const ref = attrs.match(/\br="([A-Za-z]+)\d+"/);
-      const idx = ref ? colLettersToIndex(ref[1]) : row.length;
-      if (idx < 0) continue;
-      const type = (attrs.match(/\bt="([^"]+)"/) || [])[1];
-      const v = (body.match(/<v\b[^>]*>([\s\S]*?)<\/v>/) || [])[1];
-      let value = "";
-      if (type === "s") value = shared[Number(v)] ?? "";
-      else if (type === "inlineStr") {
-        for (const t of body.matchAll(/<t\b[^>]*>([\s\S]*?)<\/t>/g)) value += decodeXmlEntities(t[1]);
-      } else if (type === "b") value = v === "1" ? "TRUE" : "FALSE";
-      else value = decodeXmlEntities(v ?? "");
-      row[idx] = value;
+  var rows = [];
+  var _iterator8 = _createForOfIteratorHelper(xml.matchAll(/<row\b[^>]*>([\s\S]*?)<\/row>/g)),
+    _step8;
+  try {
+    for (_iterator8.s(); !(_step8 = _iterator8.n()).done;) {
+      var rm = _step8.value;
+      var row = [];
+      var _iterator9 = _createForOfIteratorHelper(rm[1].matchAll(/<c\b[^>]*(?:\/>|>[\s\S]*?<\/c>)/g)),
+        _step9;
+      try {
+        for (_iterator9.s(); !(_step9 = _iterator9.n()).done;) {
+          var _shared$Number;
+          var cm = _step9.value;
+          var block = cm[0];
+          var gt = block.indexOf(">");
+          var attrs = block.slice(2, gt);
+          var body = block.endsWith("/>") ? "" : block.slice(gt + 1).replace(/<\/c>$/, "");
+          var ref = attrs.match(/\br="([A-Za-z]+)\d+"/);
+          var idx = ref ? colLettersToIndex(ref[1]) : row.length;
+          if (idx < 0) continue;
+          var type = (attrs.match(/\bt="([^"]+)"/) || [])[1];
+          var v = (body.match(/<v\b[^>]*>([\s\S]*?)<\/v>/) || [])[1];
+          var value = "";
+          if (type === "s") value = (_shared$Number = shared[Number(v)]) !== null && _shared$Number !== void 0 ? _shared$Number : "";else if (type === "inlineStr") {
+            var _iterator0 = _createForOfIteratorHelper(body.matchAll(/<t\b[^>]*>([\s\S]*?)<\/t>/g)),
+              _step0;
+            try {
+              for (_iterator0.s(); !(_step0 = _iterator0.n()).done;) {
+                var t = _step0.value;
+                value += decodeXmlEntities(t[1]);
+              }
+            } catch (err) {
+              _iterator0.e(err);
+            } finally {
+              _iterator0.f();
+            }
+          } else if (type === "b") value = v === "1" ? "TRUE" : "FALSE";else value = decodeXmlEntities(v !== null && v !== void 0 ? v : "");
+          row[idx] = value;
+        }
+      } catch (err) {
+        _iterator9.e(err);
+      } finally {
+        _iterator9.f();
+      }
+      while (row.length && !String((_row = row[row.length - 1]) !== null && _row !== void 0 ? _row : "").trim()) {
+        var _row;
+        row.pop();
+      }
+      rows.push(Array.from(row, function (x) {
+        return x !== null && x !== void 0 ? x : "";
+      }));
     }
-    while (row.length && !String(row[row.length - 1] ?? "").trim()) row.pop();
-    rows.push(Array.from(row, (x) => x ?? ""));
+  } catch (err) {
+    _iterator8.e(err);
+  } finally {
+    _iterator8.f();
   }
   return rows;
 }
-
-async function parseXlsxSheets(buffer) {
-  const entries = await readZipXml(buffer);
-  const shared = parseSharedStrings(entries.get("xl/sharedStrings.xml"));
-  const sheets = pickSheetPaths(entries).map((s) => ({
-    name: s.name,
-    rows: parseSheetXml(entries.get(s.path), shared),
+function parseXlsxSheets(_x3) {
+  return _parseXlsxSheets.apply(this, arguments);
+}
+function _parseXlsxSheets() {
+  _parseXlsxSheets = _asyncToGenerator(_regenerator().m(function _callee13(buffer) {
+    var entries, shared, sheets;
+    return _regenerator().w(function (_context14) {
+      while (1) switch (_context14.n) {
+        case 0:
+          _context14.n = 1;
+          return readZipXml(buffer);
+        case 1:
+          entries = _context14.v;
+          shared = parseSharedStrings(entries.get("xl/sharedStrings.xml"));
+          sheets = pickSheetPaths(entries).map(function (s) {
+            return {
+              name: s.name,
+              rows: parseSheetXml(entries.get(s.path), shared)
+            };
+          });
+          if (sheets.length) {
+            _context14.n = 2;
+            break;
+          }
+          throw new Error("xlsx 中未找到工作表，请用 Excel 另存为标准 .xlsx");
+        case 2:
+          return _context14.a(2, sheets);
+      }
+    }, _callee13);
   }));
-  if (!sheets.length) throw new Error("xlsx 中未找到工作表，请用 Excel 另存为标准 .xlsx");
-  return sheets;
+  return _parseXlsxSheets.apply(this, arguments);
 }
-
-async function parseXlsx(buffer) {
-  return (await parseXlsxSheets(buffer))[0].rows;
+function parseXlsx(_x4) {
+  return _parseXlsx.apply(this, arguments);
 }
-
-// ===== 成绩报告表头识别 =====
-// Excel 报告常在表格前有标题、学校名、考试名、制表日期等，因此需自动定位表头行
+function _parseXlsx() {
+  _parseXlsx = _asyncToGenerator(_regenerator().m(function _callee14(buffer) {
+    return _regenerator().w(function (_context15) {
+      while (1) switch (_context15.n) {
+        case 0:
+          _context15.n = 1;
+          return parseXlsxSheets(buffer);
+        case 1:
+          return _context15.a(2, _context15.v[0].rows);
+      }
+    }, _callee14);
+  }));
+  return _parseXlsx.apply(this, arguments);
+}
 function normalizeHeaderCell(s) {
-  return nfkc(s)
-    .replace(/\s+/g, "")
-    .replace(/[（(][^)）]*[)）]/g, "")
-    .replace(/[:：*]/g, "")
-    .toLowerCase();
+  return nfkc(s).replace(/\s+/g, "").replace(/[（(][^)）]*[)）]/g, "").replace(/[:：*]/g, "").toLowerCase();
 }
-
 function matchColumn(header, aliases) {
-  const exact = header.findIndex((h) => aliases.includes(h));
+  var exact = header.findIndex(function (h) {
+    return aliases.includes(h);
+  });
   if (exact >= 0) return exact;
-  return header.findIndex((h) => aliases.some((a) => a.length >= 2 && h.includes(a)));
+  return header.findIndex(function (h) {
+    return aliases.some(function (a) {
+      return a.length >= 2 && h.includes(a);
+    });
+  });
 }
-
 function isMetaColumn(label) {
-  return META_HEADER_WORDS.some((w) => label.includes(w));
+  return META_HEADER_WORDS.some(function (w) {
+    return label.includes(w);
+  });
 }
-
-// 合并单元格常见表现：列名写在上一行、当前表头行该列为空，向上回填短文本列名
 function effectiveHeader(rows, headerRow) {
-  const header = rows[headerRow].map((h) => String(h ?? ""));
-  for (let c = 0; c < header.length; c++) {
+  var header = rows[headerRow].map(function (h) {
+    return String(h !== null && h !== void 0 ? h : "");
+  });
+  for (var c = 0; c < header.length; c++) {
     if (header[c].trim()) continue;
-    for (let r = headerRow - 1; r >= 0 && r >= headerRow - 2; r--) {
-      const v = String(rows[r]?.[c] ?? "").trim();
-      if (v && v.length <= 12) { header[c] = v; break; }
+    for (var r = headerRow - 1; r >= 0 && r >= headerRow - 2; r--) {
+      var _rows$r$c, _rows$r;
+      var v = String((_rows$r$c = (_rows$r = rows[r]) === null || _rows$r === void 0 ? void 0 : _rows$r[c]) !== null && _rows$r$c !== void 0 ? _rows$r$c : "").trim();
+      if (v && v.length <= 12) {
+        header[c] = v;
+        break;
+      }
     }
   }
   return header;
 }
-
-// 统计某列在数据区里「像分数」的比例，用于列名不规范时兜底推断
 function numericRatio(rows, startRow, col, fullScore) {
-  const max = Number(fullScore) > 0 ? Number(fullScore) * 1.2 : 100;
-  let total = 0;
-  let numeric = 0;
-  for (let i = startRow; i < Math.min(rows.length, startRow + 20); i++) {
-    const raw = String(rows[i]?.[col] ?? "").trim();
+  var max = Number(fullScore) > 0 ? Number(fullScore) * 1.2 : 100;
+  var total = 0;
+  var numeric = 0;
+  for (var i = startRow; i < Math.min(rows.length, startRow + 20); i++) {
+    var _rows$i$col, _rows$i;
+    var raw = String((_rows$i$col = (_rows$i = rows[i]) === null || _rows$i === void 0 ? void 0 : _rows$i[col]) !== null && _rows$i$col !== void 0 ? _rows$i$col : "").trim();
     if (!raw) continue;
     total++;
-    const n = Number(raw.replace(/[，,\s]/g, ""));
+    var n = Number(raw.replace(/[，,\s]/g, ""));
     if (Number.isFinite(n) && n >= 0 && n <= max) numeric++;
   }
-  return { ratio: total ? numeric / total : 0, total };
+  return {
+    ratio: total ? numeric / total : 0,
+    total: total
+  };
 }
-
-// 小题分列：表头是题号(1/第1题/T1)或分项名(客观题/选择题)，且数据确实是数值
 function detectSubScoreColumns(rawHeader, normalized, rows, headerRow, columns, fullScore) {
-  const used = new Set(Object.values(columns).filter((i) => i >= 0));
-  const out = [];
-  for (let c = 0; c < normalized.length; c++) {
+  var used = new Set(Object.values(columns).filter(function (i) {
+    return i >= 0;
+  }));
+  var out = [];
+  for (var c = 0; c < normalized.length; c++) {
     if (used.has(c)) continue;
-    const h = normalized[c] || "";
+    var h = normalized[c] || "";
     if (!h || isMetaColumn(h)) continue;
-    const isQuestionLike = /^\d{1,3}$/.test(h)
-      || /^第?\d{1,3}(题|小题|问|空|题号)$/.test(h)
-      || /^(题|t|q|小题)\d{1,3}$/.test(h)
-      || (/题/.test(h) && !/总分|成绩|得分/.test(h));
+    var isQuestionLike = /^\d{1,3}$/.test(h) || /^第?\d{1,3}(题|小题|问|空|题号)$/.test(h) || /^(题|t|q|小题)\d{1,3}$/.test(h) || /题/.test(h) && !/总分|成绩|得分/.test(h);
     if (!isQuestionLike) continue;
-    const st = numericRatio(rows, headerRow + 1, c, fullScore);
+    var st = numericRatio(rows, headerRow + 1, c, fullScore);
     if (st.total > 0 && st.ratio >= 0.5) {
-      out.push({ index: c, label: String(rawHeader[c] ?? "").trim().slice(0, 20) || h });
+      var _rawHeader$c;
+      out.push({
+        index: c,
+        label: String((_rawHeader$c = rawHeader[c]) !== null && _rawHeader$c !== void 0 ? _rawHeader$c : "").trim().slice(0, 20) || h
+      });
     }
   }
   return out;
 }
-
 function detectColumns(header, rows, headerRow, subject, fullScore) {
-  const normalized = header.map(normalizeHeaderCell);
-  const columns = {};
-  for (const [key, aliases] of Object.entries(COLUMN_ALIASES)) {
+  var normalized = header.map(normalizeHeaderCell);
+  var columns = {};
+  for (var _i11 = 0, _Object$entries = Object.entries(COLUMN_ALIASES); _i11 < _Object$entries.length; _i11++) {
+    var _Object$entries$_i = _slicedToArray(_Object$entries[_i11], 2),
+      key = _Object$entries$_i[0],
+      aliases = _Object$entries$_i[1];
     columns[key] = matchColumn(normalized, aliases);
   }
-  let scoreReason = columns.score >= 0 ? "列名匹配" : "";
-
-  // 多科成绩单：优先取与当前考试科目同名的列（如考「数学」时取「数学」列而非「总分」）
-  const subj = normalizeHeaderCell(subject);
+  var scoreReason = columns.score >= 0 ? "列名匹配" : "";
+  var subj = normalizeHeaderCell(subject);
   if (subj && subj.length >= 2) {
-    const idx = normalized.findIndex((h, i) =>
-      i !== columns.exam_no && !isMetaColumn(h) && (h === subj || h.includes(subj)) &&
-      numericRatio(rows, headerRow + 1, i, fullScore).ratio >= 0.5);
-    if (idx >= 0) { columns.score = idx; scoreReason = `按考试科目「${subject}」匹配`; }
+    var idx = normalized.findIndex(function (h, i) {
+      return i !== columns.exam_no && !isMetaColumn(h) && (h === subj || h.includes(subj)) && numericRatio(rows, headerRow + 1, i, fullScore).ratio >= 0.5;
+    });
+    if (idx >= 0) {
+      columns.score = idx;
+      scoreReason = "\u6309\u8003\u8BD5\u79D1\u76EE\u300C".concat(subject, "\u300D\u5339\u914D");
+    }
   }
-
-  // 列名识别不到、或识别到的列其实不是数值时，按数据分布挑最像分数的列
-  const weak = columns.score < 0 || numericRatio(rows, headerRow + 1, columns.score, fullScore).ratio < 0.5;
+  var weak = columns.score < 0 || numericRatio(rows, headerRow + 1, columns.score, fullScore).ratio < 0.5;
   if (weak) {
-    let best = { col: -1, ratio: 0.5 };
-    for (let c = 0; c < normalized.length; c++) {
+    var best = {
+      col: -1,
+      ratio: 0.5
+    };
+    for (var c = 0; c < normalized.length; c++) {
       if ([columns.exam_no, columns.name, columns.rank, columns.remark, columns.class_name].includes(c)) continue;
       if (isMetaColumn(normalized[c])) continue;
-      const st = numericRatio(rows, headerRow + 1, c, fullScore);
-      if (st.total > 0 && st.ratio > best.ratio) best = { col: c, ratio: st.ratio };
+      var st = numericRatio(rows, headerRow + 1, c, fullScore);
+      if (st.total > 0 && st.ratio > best.ratio) best = {
+        col: c,
+        ratio: st.ratio
+      };
     }
-    if (best.col >= 0) { columns.score = best.col; scoreReason = "按数据数值分布推断"; }
-    else if (columns.score < 0) scoreReason = "";
+    if (best.col >= 0) {
+      columns.score = best.col;
+      scoreReason = "按数据数值分布推断";
+    } else if (columns.score < 0) scoreReason = "";
   }
-  const subColumns = detectSubScoreColumns(header, normalized, rows, headerRow, columns, fullScore);
-  return { header: normalized, columns, scoreReason, subColumns };
+  var subColumns = detectSubScoreColumns(header, normalized, rows, headerRow, columns, fullScore);
+  return {
+    header: normalized,
+    columns: columns,
+    scoreReason: scoreReason,
+    subColumns: subColumns
+  };
 }
-
 function locateHeaderRow(rows) {
-  const limit = Math.min(rows.length, 30);
-  let nameFallback = -1;
-  for (let i = 0; i < limit; i++) {
-    const h = rows[i].map(normalizeHeaderCell);
-    if (h.filter(Boolean).length < 2) continue;
-    // 有考号类列即可认定为表头；姓名列、分数列名都可缺，后续再按数据推断
-    if (matchColumn(h, COLUMN_ALIASES.exam_no) >= 0) return i;
-    // 仅有姓名列的成绩单：后续行须出现数值，避免把说明行当表头；
-    // 不要求姓名列本身有值（首行姓名为空也应进入校验并给出明确报错）
-    if (nameFallback < 0) {
-      const ni = matchColumn(h, COLUMN_ALIASES.name);
-      if (ni >= 0 && rows.slice(i + 1, i + 4).some((r) =>
-        r.some((c, ci) => ci !== ni && String(c ?? "").trim() !== "" &&
-          Number.isFinite(Number(String(c ?? "").trim()))))) {
-        nameFallback = i;
+  var limit = Math.min(rows.length, 30);
+  var nameFallback = -1;
+  var _loop = function _loop() {
+      var h = rows[i].map(normalizeHeaderCell);
+      if (h.filter(Boolean).length < 2) return 0;
+      if (matchColumn(h, COLUMN_ALIASES.exam_no) >= 0) return {
+        v: i
+      };
+      if (nameFallback < 0) {
+        var ni = matchColumn(h, COLUMN_ALIASES.name);
+        if (ni >= 0 && rows.slice(i + 1, i + 4).some(function (r) {
+          return r.some(function (c, ci) {
+            return ci !== ni && String(c !== null && c !== void 0 ? c : "").trim() !== "" && Number.isFinite(Number(String(c !== null && c !== void 0 ? c : "").trim()));
+          });
+        })) {
+          nameFallback = i;
+        }
       }
-    }
+    },
+    _ret;
+  for (var i = 0; i < limit; i++) {
+    _ret = _loop();
+    if (_ret === 0) continue;
+    if (_ret) return _ret.v;
   }
   return nameFallback;
 }
-
-// 从多个工作表里自动挑最像成绩单的一张，并完成表头与列识别
-function analyzeImportWorkbook(sheets, options = {}) {
-  const subject = options.subject || "";
-  const fullScore = Number(options.fullScore) > 0 ? Number(options.fullScore) : 100;
-  const candidates = [];
-  for (const sheet of sheets) {
-    const headerRow = locateHeaderRow(sheet.rows);
-    if (headerRow < 0) continue;
-    const header = effectiveHeader(sheet.rows, headerRow);
-    const detected = detectColumns(header, sheet.rows, headerRow, subject, fullScore);
-    // 只按姓名统计数据行，成绩单里的考号列不参与识别打分
-    const idCol = detected.columns.name;
-    let dataRows = 0;
-    for (let i = headerRow + 1; i < sheet.rows.length; i++) {
-      if (String(sheet.rows[i][idCol] ?? "").trim()) dataRows++;
+function analyzeImportWorkbook(sheets) {
+  var options = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : {};
+  var subject = options.subject || "";
+  var fullScore = Number(options.fullScore) > 0 ? Number(options.fullScore) : 100;
+  var candidates = [];
+  var _iterator1 = _createForOfIteratorHelper(sheets),
+    _step1;
+  try {
+    for (_iterator1.s(); !(_step1 = _iterator1.n()).done;) {
+      var sheet = _step1.value;
+      var headerRow = locateHeaderRow(sheet.rows);
+      if (headerRow < 0) continue;
+      var header = effectiveHeader(sheet.rows, headerRow);
+      var detected = detectColumns(header, sheet.rows, headerRow, subject, fullScore);
+      var idCol = detected.columns.name;
+      var dataRows = 0;
+      for (var i = headerRow + 1; i < sheet.rows.length; i++) {
+        var _sheet$rows$i$idCol;
+        if (String((_sheet$rows$i$idCol = sheet.rows[i][idCol]) !== null && _sheet$rows$i$idCol !== void 0 ? _sheet$rows$i$idCol : "").trim()) dataRows++;
+      }
+      var rankScore = 0;
+      if (detected.columns.name >= 0) rankScore += 100;
+      if (detected.columns.exam_no >= 0) rankScore += 10;
+      if (detected.columns.name >= 0) rankScore += 25;
+      if (detected.columns.score >= 0) rankScore += 40;
+      rankScore += Math.min(dataRows, 60);
+      candidates.push({
+        sheetName: sheet.name || "工作表",
+        rows: sheet.rows,
+        headerRow: headerRow,
+        header: detected.header,
+        columns: detected.columns,
+        subColumns: detected.subColumns,
+        scoreReason: detected.scoreReason,
+        dataRows: dataRows,
+        rankScore: rankScore
+      });
     }
-    let rankScore = 0;
-    if (detected.columns.name >= 0) rankScore += 100;
-    if (detected.columns.exam_no >= 0) rankScore += 10;
-    if (detected.columns.name >= 0) rankScore += 25;
-    if (detected.columns.score >= 0) rankScore += 40;
-    rankScore += Math.min(dataRows, 60);
-    candidates.push({
-      sheetName: sheet.name || "工作表", rows: sheet.rows, headerRow,
-      header: detected.header, columns: detected.columns,
-      subColumns: detected.subColumns,
-      scoreReason: detected.scoreReason, dataRows, rankScore,
-    });
+  } catch (err) {
+    _iterator1.e(err);
+  } finally {
+    _iterator1.f();
   }
   if (!candidates.length) {
     throw new Error("未识别成绩单：所有工作表前 30 行内都没有含「考号」或「姓名」的表头行");
   }
-  candidates.sort((a, b) => b.rankScore - a.rankScore);
-  return { ...candidates[0], sheets: candidates.map((c) => c.sheetName) };
+  candidates.sort(function (a, b) {
+    return b.rankScore - a.rankScore;
+  });
+  return _objectSpread(_objectSpread({}, candidates[0]), {}, {
+    sheets: candidates.map(function (c) {
+      return c.sheetName;
+    })
+  });
 }
-
-function analyzeImportRows(rows, options = {}) {
-  return analyzeImportWorkbook([{ name: "", rows }], options);
+function analyzeImportRows(rows) {
+  var options = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : {};
+  return analyzeImportWorkbook([{
+    name: "",
+    rows: rows
+  }], options);
 }
-
-async function readImportFile(file, options = {}) {
-  const name = (file.name || "").toLowerCase();
-  if (name.endsWith(".xls")) throw new Error("不支持旧版 .xls，请用 Excel 另存为 .xlsx 或 CSV");
-  if (name.endsWith(".xlsx")) {
-    return analyzeImportWorkbook(await parseXlsxSheets(await file.arrayBuffer()), options);
-  }
-  const buf = await file.arrayBuffer();
-  let text = new TextDecoder("utf-8").decode(buf);
-  // Excel「另存为 CSV」默认可能是 ANSI(GBK)，出现乱码字符时按 GBK 重解码
-  if (text.includes("\uFFFD")) text = new TextDecoder("gbk").decode(buf);
-  return analyzeImportRows(parseCsv(text), options);
+function readImportFile(_x5) {
+  return _readImportFile.apply(this, arguments);
 }
-
-// 把导入文件（CSV 或 Excel 报告）映射为 RPC 需要的对象数组，并返回校验错误
-// input 可为二维数组或 analyzeImportRows() 的结果；options.scoreColumn 用于手动指定分数列
-function rowsToImportData(input, fullScore, options = {}) {
-  const state = Array.isArray(input) ? analyzeImportRows(input) : input;
-  const colIndex = { ...state.columns };
+function _readImportFile() {
+  _readImportFile = _asyncToGenerator(_regenerator().m(function _callee15(file) {
+    var options,
+      name,
+      buf,
+      text,
+      _args16 = arguments,
+      _t16,
+      _t17;
+    return _regenerator().w(function (_context16) {
+      while (1) switch (_context16.n) {
+        case 0:
+          options = _args16.length > 1 && _args16[1] !== undefined ? _args16[1] : {};
+          name = (file.name || "").toLowerCase();
+          if (!name.endsWith(".xls")) {
+            _context16.n = 1;
+            break;
+          }
+          throw new Error("不支持旧版 .xls，请用 Excel 另存为 .xlsx 或 CSV");
+        case 1:
+          if (!name.endsWith(".xlsx")) {
+            _context16.n = 4;
+            break;
+          }
+          _t16 = analyzeImportWorkbook;
+          _t17 = parseXlsxSheets;
+          _context16.n = 2;
+          return file.arrayBuffer();
+        case 2:
+          _context16.n = 3;
+          return _t17(_context16.v);
+        case 3:
+          return _context16.a(2, _t16(_context16.v, options));
+        case 4:
+          _context16.n = 5;
+          return file.arrayBuffer();
+        case 5:
+          buf = _context16.v;
+          text = new TextDecoder("utf-8").decode(buf);
+          if (text.includes("\uFFFD")) text = new TextDecoder("gbk").decode(buf);
+          return _context16.a(2, analyzeImportRows(parseCsv(text), options));
+      }
+    }, _callee15);
+  }));
+  return _readImportFile.apply(this, arguments);
+}
+function rowsToImportData(input, fullScore) {
+  var options = arguments.length > 2 && arguments[2] !== undefined ? arguments[2] : {};
+  var state = Array.isArray(input) ? analyzeImportRows(input) : input;
+  var colIndex = _objectSpread({}, state.columns);
   if (Number.isInteger(options.scoreColumn) && options.scoreColumn >= 0) {
     colIndex.score = options.scoreColumn;
   }
   if (colIndex.score < 0) {
-    throw new Error(`缺少必需列：${COLUMN_ALIASES.score.join(" / ")}`);
+    throw new Error("\u7F3A\u5C11\u5FC5\u9700\u5217\uFF1A".concat(COLUMN_ALIASES.score.join(" / ")));
   }
-  // 成绩单里的考号列一律忽略：考号由 Supabase 名单按姓名重新分配
   colIndex.exam_no = -1;
   if (colIndex.name < 0) {
     throw new Error("成绩单必须包含「姓名」列：考号由名单按姓名分配，不再读取成绩单内的考号列");
   }
-  // 固定走「按姓名」分支：考号留空、按姓名去重、姓名为空明确报错
-  const useExamNoAsName = false;
-  const noExamNoColumn = true;
-
-  const get = (cols, key) => (colIndex[key] >= 0 ? String(cols[colIndex[key]] ?? "").trim() : "");
-  const subColumns = Array.isArray(state.subColumns)
-    ? state.subColumns
-    : detectSubScoreColumns(state.header, state.header, state.rows, state.headerRow, colIndex, fullScore);
-  const errors = [];
-  const seen = new Set();
-  const data = [];
-
-  for (let i = state.headerRow + 1; i < state.rows.length; i++) {
-    const cols = state.rows[i];
-    const lineNo = i + 1;
-    const examNo = normalizeExamNo(get(cols, "exam_no"));
-    const name = useExamNoAsName ? examNo : normalizeName(get(cols, "name"));
-    // 报告末尾的合计/制表人等说明行通常是整行空，直接跳过；
-    // 行内有内容但姓名为空则报错（无法按姓名从名单重分配考号）
-    if (!examNo && !name && !cols.some((c) => String(c ?? "").trim())) continue;
-    const scoreRaw = get(cols, "score").replace(/[，,\s]/g, "");
-    const rankRaw = get(cols, "rank").replace(/[，,\s]/g, "");
-
-    // 有考号列按考号去重；无考号列按姓名去重（数据库反查后同一考号仍会去重）
-    const dedupeKey = noExamNoColumn ? "N:" + name : "E:" + examNo;
+  var useExamNoAsName = false;
+  var noExamNoColumn = true;
+  var get = function get(cols, key) {
+    var _cols$colIndex$key;
+    return colIndex[key] >= 0 ? String((_cols$colIndex$key = cols[colIndex[key]]) !== null && _cols$colIndex$key !== void 0 ? _cols$colIndex$key : "").trim() : "";
+  };
+  var subColumns = Array.isArray(state.subColumns) ? state.subColumns : detectSubScoreColumns(state.header, state.header, state.rows, state.headerRow, colIndex, fullScore);
+  var errors = [];
+  var seen = new Set();
+  var data = [];
+  for (var i = state.headerRow + 1; i < state.rows.length; i++) {
+    var cols = state.rows[i];
+    var lineNo = i + 1;
+    var examNo = normalizeExamNo(get(cols, "exam_no"));
+    var name = useExamNoAsName ? examNo : normalizeName(get(cols, "name"));
+    if (!examNo && !name && !cols.some(function (c) {
+      return String(c !== null && c !== void 0 ? c : "").trim();
+    })) continue;
+    var scoreRaw = get(cols, "score").replace(/[，,\s]/g, "");
+    var rankRaw = get(cols, "rank").replace(/[，,\s]/g, "");
+    var dedupeKey = noExamNoColumn ? "N:" + name : "E:" + examNo;
     if (seen.has(dedupeKey)) {
-      errors.push(`第 ${lineNo} 行：${noExamNoColumn ? "姓名" : "考号"} ${noExamNoColumn ? name : examNo} 重复`);
+      errors.push("\u7B2C ".concat(lineNo, " \u884C\uFF1A").concat(noExamNoColumn ? "姓名" : "考号", " ").concat(noExamNoColumn ? name : examNo, " \u91CD\u590D"));
     } else seen.add(dedupeKey);
-
     if (!useExamNoAsName && !name) {
-      errors.push(`第 ${lineNo} 行：姓名为空${noExamNoColumn ? "（无考号列时无法反查考号）" : ""}`);
+      errors.push("\u7B2C ".concat(lineNo, " \u884C\uFF1A\u59D3\u540D\u4E3A\u7A7A").concat(noExamNoColumn ? "（无考号列时无法反查考号）" : ""));
     }
     if (!examNo && !noExamNoColumn) {
-      errors.push(`第 ${lineNo} 行：考号为空（若为合计/说明行请从报告中删除）`);
+      errors.push("\u7B2C ".concat(lineNo, " \u884C\uFF1A\u8003\u53F7\u4E3A\u7A7A\uFF08\u82E5\u4E3A\u5408\u8BA1/\u8BF4\u660E\u884C\u8BF7\u4ECE\u62A5\u544A\u4E2D\u5220\u9664\uFF09"));
     }
-    // 防 CSV / Excel 公式注入
     if (/^[=+\-@]/.test(examNo) || /^[=+\-@]/.test(name)) {
-      errors.push(`第 ${lineNo} 行：包含公式注入特征字符`);
+      errors.push("\u7B2C ".concat(lineNo, " \u884C\uFF1A\u5305\u542B\u516C\u5F0F\u6CE8\u5165\u7279\u5F81\u5B57\u7B26"));
     }
-
-    const score = Number(scoreRaw);
+    var score = Number(scoreRaw);
     if (!Number.isFinite(score) || score < 0 || score > Number(fullScore)) {
-      errors.push(`第 ${lineNo} 行：分数需在 0 ~ ${fullScore} 之间`);
+      errors.push("\u7B2C ".concat(lineNo, " \u884C\uFF1A\u5206\u6570\u9700\u5728 0 ~ ").concat(fullScore, " \u4E4B\u95F4"));
     }
-    const rank = rankRaw === "" ? null : Number(rankRaw);
+    var rank = rankRaw === "" ? null : Number(rankRaw);
     if (rank !== null && (!Number.isInteger(rank) || rank <= 0)) {
-      errors.push(`第 ${lineNo} 行：名次需为正整数`);
+      errors.push("\u7B2C ".concat(lineNo, " \u884C\uFF1A\u540D\u6B21\u9700\u4E3A\u6B63\u6574\u6570"));
     }
-
-    // 小题分：只取表头标签 + 数值，不携带成绩单里的姓名/考号等文本
-    const sub_scores = [];
-    for (const col of subColumns) {
-      const raw = String(cols[col.index] ?? "").trim().replace(/[，,\s]/g, "");
-      if (!raw) continue;
-      const n = Number(raw);
-      if (Number.isFinite(n) && n >= 0 && n <= Number(fullScore) * 1.2 && sub_scores.length < 60) {
-        sub_scores.push({ label: col.label, score: n });
+    var sub_scores = [];
+    var _iterator10 = _createForOfIteratorHelper(subColumns),
+      _step10;
+    try {
+      for (_iterator10.s(); !(_step10 = _iterator10.n()).done;) {
+        var _cols$col$index;
+        var col = _step10.value;
+        var raw = String((_cols$col$index = cols[col.index]) !== null && _cols$col$index !== void 0 ? _cols$col$index : "").trim().replace(/[，,\s]/g, "");
+        if (!raw) continue;
+        var n = Number(raw);
+        if (Number.isFinite(n) && n >= 0 && n <= Number(fullScore) * 1.2 && sub_scores.length < 60) {
+          sub_scores.push({
+            label: col.label,
+            score: n
+          });
+        }
       }
+    } catch (err) {
+      _iterator10.e(err);
+    } finally {
+      _iterator10.f();
     }
-
     data.push({
       exam_no: examNo,
-      name,
+      name: name,
       score: Number.isFinite(score) ? score : null,
       class_name: FIXED_CLASS,
-      rank,
+      rank: rank,
       remark: get(cols, "remark") || null,
-      sub_scores,
+      sub_scores: sub_scores
     });
   }
-
-  return { data, errors };
+  return {
+    data: data,
+    errors: errors
+  };
 }
-
-// 小题分统一格式化：题号/分项标签 + 得分，供导入预览、学生端与 CSV 复用
 function formatSubScores(sub) {
   if (!Array.isArray(sub) || sub.length === 0) return "-";
-  return sub.map((s) => `${s.label}:${s.score}`).join(" · ");
+  return sub.map(function (s) {
+    return "".concat(s.label, ":").concat(s.score);
+  }).join(" · ");
 }
-
 function buildCsvTemplate() {
-  // 不再含考号列：考号由名单按姓名重分配
-  return "\uFEFF姓名,分数,名次,备注\n刘语萱,88,1,\n周子歆,92,2,\n";
+  return "\uFEFF\u59D3\u540D,\u5206\u6570,\u540D\u6B21,\u5907\u6CE8\n\u5218\u8BED\u8431,88,1,\n\u5468\u5B50\u6B46,92,2,\n";
 }
-
-// ===== web/js/dom.js =====
-// 安全的 DOM 构建工具：所有用户数据均通过 textContent 写入，杜绝 XSS
-function el(tag, props = {}, ...children) {
-  const node = document.createElement(tag);
-  for (const [key, value] of Object.entries(props ?? {})) {
+function el(tag) {
+  var props = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : {};
+  var node = document.createElement(tag);
+  for (var _i12 = 0, _Object$entries2 = Object.entries(props !== null && props !== void 0 ? props : {}); _i12 < _Object$entries2.length; _i12++) {
+    var _Object$entries2$_i = _slicedToArray(_Object$entries2[_i12], 2),
+      key = _Object$entries2$_i[0],
+      value = _Object$entries2$_i[1];
     if (value === null || value === undefined || value === false) continue;
-    if (key === "className") node.className = value;
-    else if (key === "text") node.textContent = String(value);
-    else if (key === "value") node.value = value;
-    else if (key === "checked") node.checked = Boolean(value);
-    else if (key === "disabled") node.disabled = Boolean(value);
-    else if (key.startsWith("on") && typeof value === "function") {
+    if (key === "className") node.className = value;else if (key === "text") node.textContent = String(value);else if (key === "value") node.value = value;else if (key === "checked") node.checked = Boolean(value);else if (key === "disabled") node.disabled = Boolean(value);else if (key.startsWith("on") && typeof value === "function") {
       node.addEventListener(key.slice(2).toLowerCase(), value);
     } else node.setAttribute(key, String(value));
   }
-  const append = (child) => {
+  var _append = function append(child) {
     if (child === null || child === undefined || child === false) return;
-    if (Array.isArray(child)) child.forEach(append);
-    else if (child instanceof Node) node.appendChild(child);
-    else node.appendChild(document.createTextNode(String(child)));
+    if (Array.isArray(child)) child.forEach(_append);else if (child instanceof Node) node.appendChild(child);else node.appendChild(document.createTextNode(String(child)));
   };
-  children.forEach(append);
+  for (var _len2 = arguments.length, children = new Array(_len2 > 2 ? _len2 - 2 : 0), _key = 2; _key < _len2; _key++) {
+    children[_key - 2] = arguments[_key];
+  }
+  children.forEach(_append);
   return node;
 }
-
 function formatTime(iso) {
   if (!iso) return "-";
-  const d = new Date(iso);
+  var d = new Date(iso);
   if (Number.isNaN(d.getTime())) return String(iso);
-  // 统一按北京时间展示
   return new Intl.DateTimeFormat("zh-CN", {
     timeZone: "Asia/Shanghai",
     year: "numeric",
@@ -996,837 +1301,1401 @@ function formatTime(iso) {
     day: "2-digit",
     hour: "2-digit",
     minute: "2-digit",
-    hour12: false,
+    hour12: false
   }).format(d);
 }
-
-// datetime-local 与北京时间的互转（页面统一按 Asia/Shanghai 展示）
 function toLocalInput(iso) {
-  const d = new Date(iso);
+  var d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "";
-  const parts = new Intl.DateTimeFormat("zh-CN", {
-    timeZone: "Asia/Shanghai", year: "numeric", month: "2-digit", day: "2-digit",
-    hour: "2-digit", minute: "2-digit", hour12: false,
+  var parts = new Intl.DateTimeFormat("zh-CN", {
+    timeZone: "Asia/Shanghai",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false
   }).formatToParts(d);
-  const g = (t) => parts.find((x) => x.type === t)?.value ?? "00";
-  return `${g("year")}-${g("month")}-${g("day")}T${g("hour")}:${g("minute")}`;
+  var g = function g(t) {
+    var _parts$find$value, _parts$find;
+    return (_parts$find$value = (_parts$find = parts.find(function (x) {
+      return x.type === t;
+    })) === null || _parts$find === void 0 ? void 0 : _parts$find.value) !== null && _parts$find$value !== void 0 ? _parts$find$value : "00";
+  };
+  return "".concat(g("year"), "-").concat(g("month"), "-").concat(g("day"), "T").concat(g("hour"), ":").concat(g("minute"));
 }
-
 function beijingInputToIso(v) {
-  const raw = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(v) ? `${v}:00+08:00` : `${v}+08:00`;
-  const d = new Date(raw);
+  var raw = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(v) ? "".concat(v, ":00+08:00") : "".concat(v, "+08:00");
+  var d = new Date(raw);
   if (Number.isNaN(d.getTime())) throw new Error("考试时间格式不正确");
   return d.toISOString();
 }
-
 function statusText(status) {
-  return { draft: "草稿（未发布）", published: "已发布", archived: "已撤回" }[status] || status;
-}
-
-// ===== web/js/api.js =====
-// Supabase Auth + PostgREST 轻量封装（零第三方依赖，仅使用浏览器公开 anon key）
-
-const SESSION_KEY = "score_system_session";
-
-function headers(extra = {}) {
   return {
-    apikey: SUPABASE_ANON_KEY,
-    "Content-Type": "application/json",
-    ...extra,
-  };
+    draft: "草稿（未发布）",
+    published: "已发布",
+    archived: "已撤回"
+  }[status] || status;
 }
-
+var SESSION_KEY = "score_system_session";
+function headers() {
+  var extra = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : {};
+  return _objectSpread({
+    apikey: SUPABASE_ANON_KEY,
+    "Content-Type": "application/json"
+  }, extra);
+}
 function getSession() {
   try {
-    const raw = localStorage.getItem(SESSION_KEY);
+    var _session$expires_at;
+    var raw = localStorage.getItem(SESSION_KEY);
     if (!raw) return null;
-    const session = JSON.parse(raw);
-    const exp = Number(session.expires_at ?? 0);
-    if (exp && exp * 1000 < Date.now() + 60_000) {
+    var session = JSON.parse(raw);
+    var exp = Number((_session$expires_at = session.expires_at) !== null && _session$expires_at !== void 0 ? _session$expires_at : 0);
+    if (exp && exp * 1000 < Date.now() + 60000) {
       localStorage.removeItem(SESSION_KEY);
       return null;
     }
     return session;
-  } catch {
+  } catch (_unused) {
     localStorage.removeItem(SESSION_KEY);
     return null;
   }
 }
-
-async function signIn(email, password) {
-  const res = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=password`, {
-    method: "POST",
-    headers: headers(),
-    body: JSON.stringify({ email, password }),
-  });
-  const body = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(body.error_description || body.msg || `登录失败（${res.status}）`);
-  const session = {
-    access_token: body.access_token,
-    expires_at: body.expires_at,
-    email: body.user?.email || email,
-  };
-  localStorage.setItem(SESSION_KEY, JSON.stringify(session));
-  return session;
+function signIn(_x6, _x7) {
+  return _signIn.apply(this, arguments);
 }
-
-async function signOut() {
-  const session = getSession();
-  if (session?.access_token) {
-    await fetch(`${SUPABASE_URL}/auth/v1/logout`, {
-      method: "POST",
-      headers: headers({ Authorization: `Bearer ${session.access_token}` }),
-    }).catch(() => {});
-  }
-  localStorage.removeItem(SESSION_KEY);
+function _signIn() {
+  _signIn = _asyncToGenerator(_regenerator().m(function _callee16(email, password) {
+    var _body$user;
+    var res, body, session;
+    return _regenerator().w(function (_context17) {
+      while (1) switch (_context17.n) {
+        case 0:
+          _context17.n = 1;
+          return fetch("".concat(SUPABASE_URL, "/auth/v1/token?grant_type=password"), {
+            method: "POST",
+            headers: headers(),
+            body: JSON.stringify({
+              email: email,
+              password: password
+            })
+          });
+        case 1:
+          res = _context17.v;
+          _context17.n = 2;
+          return res.json().catch(function () {
+            return {};
+          });
+        case 2:
+          body = _context17.v;
+          if (res.ok) {
+            _context17.n = 3;
+            break;
+          }
+          throw new Error(body.error_description || body.msg || "\u767B\u5F55\u5931\u8D25\uFF08".concat(res.status, "\uFF09"));
+        case 3:
+          session = {
+            access_token: body.access_token,
+            expires_at: body.expires_at,
+            email: ((_body$user = body.user) === null || _body$user === void 0 ? void 0 : _body$user.email) || email
+          };
+          localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+          return _context17.a(2, session);
+      }
+    }, _callee16);
+  }));
+  return _signIn.apply(this, arguments);
 }
-
-async function authRequest(path, { method = "GET", body } = {}) {
-  const session = getSession();
-  if (!session) throw new Error("登录状态已失效，请重新登录");
-  const res = await fetch(`${SUPABASE_URL}${path}`, {
-    method,
-    headers: headers({ Authorization: `Bearer ${session.access_token}` }),
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    if (res.status === 401) {
-      localStorage.removeItem(SESSION_KEY);
-      throw new Error("登录已过期，请重新登录");
-    }
-    throw new Error(data.message || data.error_description || `请求失败（${res.status}）`);
-  }
-  return data;
+function signOut() {
+  return _signOut.apply(this, arguments);
 }
-
+function _signOut() {
+  _signOut = _asyncToGenerator(_regenerator().m(function _callee17() {
+    var session;
+    return _regenerator().w(function (_context18) {
+      while (1) switch (_context18.n) {
+        case 0:
+          session = getSession();
+          if (!(session !== null && session !== void 0 && session.access_token)) {
+            _context18.n = 1;
+            break;
+          }
+          _context18.n = 1;
+          return fetch("".concat(SUPABASE_URL, "/auth/v1/logout"), {
+            method: "POST",
+            headers: headers({
+              Authorization: "Bearer ".concat(session.access_token)
+            })
+          }).catch(function () {});
+        case 1:
+          localStorage.removeItem(SESSION_KEY);
+        case 2:
+          return _context18.a(2);
+      }
+    }, _callee17);
+  }));
+  return _signOut.apply(this, arguments);
+}
+function authRequest(_x8) {
+  return _authRequest.apply(this, arguments);
+}
+function _authRequest() {
+  _authRequest = _asyncToGenerator(_regenerator().m(function _callee18(path) {
+    var _ref8,
+      _ref8$method,
+      method,
+      body,
+      session,
+      res,
+      data,
+      _args19 = arguments;
+    return _regenerator().w(function (_context19) {
+      while (1) switch (_context19.n) {
+        case 0:
+          _ref8 = _args19.length > 1 && _args19[1] !== undefined ? _args19[1] : {}, _ref8$method = _ref8.method, method = _ref8$method === void 0 ? "GET" : _ref8$method, body = _ref8.body;
+          session = getSession();
+          if (session) {
+            _context19.n = 1;
+            break;
+          }
+          throw new Error("登录状态已失效，请重新登录");
+        case 1:
+          _context19.n = 2;
+          return fetch("".concat(SUPABASE_URL).concat(path), _objectSpread({
+            method: method,
+            headers: headers({
+              Authorization: "Bearer ".concat(session.access_token)
+            })
+          }, body === undefined ? {} : {
+            body: JSON.stringify(body)
+          }));
+        case 2:
+          res = _context19.v;
+          _context19.n = 3;
+          return res.json().catch(function () {
+            return {};
+          });
+        case 3:
+          data = _context19.v;
+          if (res.ok) {
+            _context19.n = 5;
+            break;
+          }
+          if (!(res.status === 401)) {
+            _context19.n = 4;
+            break;
+          }
+          localStorage.removeItem(SESSION_KEY);
+          throw new Error("登录已过期，请重新登录");
+        case 4:
+          throw new Error(data.message || data.error_description || "\u8BF7\u6C42\u5931\u8D25\uFF08".concat(res.status, "\uFF09"));
+        case 5:
+          return _context19.a(2, data);
+      }
+    }, _callee18);
+  }));
+  return _authRequest.apply(this, arguments);
+}
 function listExams() {
   return authRequest("/rest/v1/exams?select=*&order=exam_time.desc");
 }
-
 function createExam(payload) {
-  return authRequest("/rest/v1/exams", { method: "POST", body: payload });
+  return authRequest("/rest/v1/exams", {
+    method: "POST",
+    body: payload
+  });
 }
-
 function updateExam(examId, payload) {
-  return authRequest(`/rest/v1/exams?id=eq.${examId}`, { method: "PATCH", body: payload });
+  return authRequest("/rest/v1/exams?id=eq.".concat(examId), {
+    method: "PATCH",
+    body: payload
+  });
 }
-
 function deleteExam(examId) {
-  return authRequest(`/rest/v1/exams?id=eq.${examId}`, { method: "DELETE" });
+  return authRequest("/rest/v1/exams?id=eq.".concat(examId), {
+    method: "DELETE"
+  });
 }
-
 function importScores(examId, rows) {
   return authRequest("/rest/v1/rpc/import_scores", {
     method: "POST",
-    body: { p_exam_id: examId, p_rows: rows },
+    body: {
+      p_exam_id: examId,
+      p_rows: rows
+    }
   });
 }
-
 function setExamStatus(examId, action) {
   return authRequest("/rest/v1/rpc/set_exam_status", {
     method: "POST",
-    body: { p_exam_id: examId, p_action: action },
+    body: {
+      p_exam_id: examId,
+      p_action: action
+    }
   });
 }
-
 function getSyncJob() {
   return authRequest("/rest/v1/sync_jobs?id=eq.1&select=status,last_error,commit_sha,updated_at");
 }
-
-// 手动兜底：立即把当前已发布成绩重新内置进 HTML（与自动同步走同一个 Edge Function）
 function resyncSite() {
-  return authRequest("/rest/v1/rpc/request_site_sync", { method: "POST", body: {} });
+  return authRequest("/rest/v1/rpc/request_site_sync", {
+    method: "POST",
+    body: {}
+  });
 }
-
-// ===== web/js/student.js =====
-// 学生端：输入考号 → 本地计算 SHA-256 → 在随页面下载的内嵌数据中匹配
-
 function renderStudent(container) {
-  const noInput = el("input", {
+  var _EMBEDDED_DATA$manife, _manifest$exams;
+  var noInput = el("input", {
     className: "input",
     type: "text",
     placeholder: "请输入考号，如 20241901",
     maxlength: "40",
     autocomplete: "off",
-    inputmode: "text",
+    inputmode: "text"
   });
-  const examSelect = el("select", { className: "select" }, el("option", { value: "" }, "全部考试"));
-  const resultBox = el("div", { className: "result-box" });
-  const hint = el("p", { className: "hint" }, "成绩由学校发布，更新后可能有数分钟缓存延迟。");
-  const diag = el("p", { className: "hint" });
-  const reloadBtn = el("button", {
-    className: "btn ghost small", type: "button",
-    onClick: () => {
-      const base = location.pathname || "";
+  var examSelect = el("select", {
+    className: "select"
+  }, el("option", {
+    value: ""
+  }, "全部考试"));
+  var resultBox = el("div", {
+    className: "result-box"
+  });
+  var hint = el("p", {
+    className: "hint"
+  }, "成绩由学校发布，更新后可能有数分钟缓存延迟。");
+  var diag = el("p", {
+    className: "hint"
+  });
+  var reloadBtn = el("button", {
+    className: "btn ghost small",
+    type: "button",
+    onClick: function onClick() {
+      var base = location.pathname || "";
       location.href = base + "?v=" + Date.now() + (location.hash || "");
-    },
+    }
   }, "重新加载最新版本");
-
-  const card = el(
-    "section",
-    { className: "card" },
-    el("h2", { className: "card-title" }, "考号查分"),
-    el("p", { className: "sub" }, "输入考号查询各科成绩，结果按花名册序号展示，不含姓名。"),
-    el("div", { className: "alert info" }, "考号为202419+学号"),
-    el(
-      "form",
-      { className: "form-row" },
-      el("label", { className: "field" }, el("span", { text: "考号" }), noInput),
-      el("label", { className: "field narrow" }, el("span", { text: "筛选考试" }), examSelect),
-      el("button", { className: "btn primary", type: "submit" }, "查询成绩")
-    ),
-    hint,
-    el("div", { className: "actions" }, reloadBtn),
-    diag,
-    resultBox
-  );
+  var card = el("section", {
+    className: "card"
+  }, el("h2", {
+    className: "card-title"
+  }, "考号查分"), el("p", {
+    className: "sub"
+  }, "输入考号查询各科成绩，结果按花名册序号展示，不含姓名。"), el("div", {
+    className: "alert info"
+  }, "考号为202419+学号"), el("form", {
+    className: "form-row"
+  }, el("label", {
+    className: "field"
+  }, el("span", {
+    text: "考号"
+  }), noInput), el("label", {
+    className: "field narrow"
+  }, el("span", {
+    text: "筛选考试"
+  }), examSelect), el("button", {
+    className: "btn primary",
+    type: "submit"
+  }, "查询成绩")), hint, el("div", {
+    className: "actions"
+  }, reloadBtn), diag, resultBox);
   container.replaceChildren(card);
-
-  // 考试索引来自随页面一次性下载到本地的内嵌数据，无外部请求
-  const manifest = EMBEDDED_DATA ? EMBEDDED_DATA.manifest ?? { exams: [] } : { exams: [] };
-  for (const exam of manifest.exams ?? []) {
-    examSelect.appendChild(
-      el(
-        "option",
-        { value: exam.id },
-        `${exam.exam_name} · ${exam.subject}（${formatTime(exam.exam_time)}）`
-      )
-    );
+  var manifest = EMBEDDED_DATA ? (_EMBEDDED_DATA$manife = EMBEDDED_DATA.manifest) !== null && _EMBEDDED_DATA$manife !== void 0 ? _EMBEDDED_DATA$manife : {
+    exams: []
+  } : {
+    exams: []
+  };
+  var _iterator11 = _createForOfIteratorHelper((_manifest$exams = manifest.exams) !== null && _manifest$exams !== void 0 ? _manifest$exams : []),
+    _step11;
+  try {
+    for (_iterator11.s(); !(_step11 = _iterator11.n()).done;) {
+      var exam = _step11.value;
+      examSelect.appendChild(el("option", {
+        value: exam.id
+      }, "".concat(exam.exam_name, " \xB7 ").concat(exam.subject, "\uFF08").concat(formatTime(exam.exam_time), "\uFF09")));
+    }
+  } catch (err) {
+    _iterator11.e(err);
+  } finally {
+    _iterator11.f();
   }
-  hint.textContent = EMBEDDED_DATA
-    ? `数据已随页面下载到本地（生成于 ${formatTime(EMBEDDED_DATA.generated_at)}），无需联网查询成绩。`
-    : "当前页面尚未包含成绩数据，请点「重新加载最新版本」或联系老师。";
-  const cap = (name, ok, fallback) => name + "=" + (ok ? "可用" : "不可用（" + fallback + "）");
-  const recCount = EMBEDDED_DATA && EMBEDDED_DATA.records ? Object.keys(EMBEDDED_DATA.records).length : 0;
-  diag.textContent = "环境自检：" + [
-    cap("crypto.subtle", !!(globalThis.crypto && globalThis.crypto.subtle), "已内置 SHA-256"),
-    cap("TextDecoder", typeof TextDecoder === "function", "已内置解码器"),
-    cap("String.normalize", typeof String.prototype.normalize === "function", "已兼容"),
-    "安全上下文=" + (globalThis.isSecureContext ? "是" : "否"),
-    "考试 " + (manifest.exams || []).length + " 场 / 学生 " + recCount + " 人",
-  ].join(" · ");
-
-  card.querySelector("form").addEventListener("submit", async (ev) => {
+  hint.textContent = EMBEDDED_DATA ? "\u6570\u636E\u5DF2\u968F\u9875\u9762\u4E0B\u8F7D\u5230\u672C\u5730\uFF08\u751F\u6210\u4E8E ".concat(formatTime(EMBEDDED_DATA.generated_at), "\uFF09\uFF0C\u65E0\u9700\u8054\u7F51\u67E5\u8BE2\u6210\u7EE9\u3002") : "当前页面尚未包含成绩数据，请点「重新加载最新版本」或联系老师。";
+  var cap = function cap(name, ok, fallback) {
+    return name + "=" + (ok ? "可用" : "不可用（" + fallback + "）");
+  };
+  var recCount = EMBEDDED_DATA && EMBEDDED_DATA.records ? Object.keys(EMBEDDED_DATA.records).length : 0;
+  diag.textContent = "环境自检：" + [cap("crypto.subtle", !!(globalThis.crypto && globalThis.crypto.subtle), "已内置 SHA-256"), cap("TextDecoder", typeof TextDecoder === "function", "已内置解码器"), cap("String.normalize", typeof String.prototype.normalize === "function", "已兼容"), "安全上下文=" + (globalThis.isSecureContext ? "是" : "否"), "考试 " + (manifest.exams || []).length + " 场 / 学生 " + recCount + " 人"].join(" · ");
+  card.querySelector("form").addEventListener("submit", function (ev) {
     ev.preventDefault();
-    const examNo = normalizeExamNo(noInput.value);
-    const selectedExam = examSelect.value;
+    var examNo = normalizeExamNo(noInput.value);
+    var selectedExam = examSelect.value;
     resultBox.replaceChildren();
-
     if (!examNo) {
-      resultBox.appendChild(el("div", { className: "alert warn" }, "请输入考号"));
+      resultBox.appendChild(el("div", {
+        className: "alert warn"
+      }, "请输入考号"));
       noInput.focus();
       return;
     }
-
-    resultBox.appendChild(el("div", { className: "alert info" }, "正在查询…"));
+    resultBox.appendChild(el("div", {
+      className: "alert info"
+    }, "正在查询…"));
     try {
+      var _EMBEDDED_DATA$record, _EMBEDDED_DATA$record2, _record$records;
       if (!EMBEDDED_DATA) throw new Error("页面尚未包含成绩数据，请刷新页面或联系老师");
-      // 检查 EMBEDDED_DATA 结构是否完整（防止旧版本页面或解析失败）
       if (!EMBEDDED_DATA.manifest || !EMBEDDED_DATA.records) {
         throw new Error("成绩数据格式异常，请联系老师重新内置数据。");
       }
-      const digest = await sha256Hex(examNo);
-      const record = EMBEDDED_DATA.records?.[digest] ?? null;
+      var digest = sha256Hex(examNo);
+      var record = (_EMBEDDED_DATA$record = (_EMBEDDED_DATA$record2 = EMBEDDED_DATA.records) === null || _EMBEDDED_DATA$record2 === void 0 ? void 0 : _EMBEDDED_DATA$record2[digest]) !== null && _EMBEDDED_DATA$record !== void 0 ? _EMBEDDED_DATA$record : null;
       if (!record) {
-        resultBox.replaceChildren(
-          el("div", { className: "alert warn" }, "未查询到该考号对应的成绩，请核对考号或稍后再试。")
-        );
+        resultBox.replaceChildren(el("div", {
+          className: "alert warn"
+        }, "未查询到该考号对应的成绩，请核对考号或稍后再试。"));
         return;
       }
-      const rows = (record.records ?? []).filter((r) => !selectedExam || r.exam_id === selectedExam);
-
+      var rows = ((_record$records = record.records) !== null && _record$records !== void 0 ? _record$records : []).filter(function (r) {
+        return !selectedExam || r.exam_id === selectedExam;
+      });
       if (rows.length === 0) {
-        resultBox.replaceChildren(el("div", { className: "alert warn" }, "该考号在此筛选条件下暂无成绩。"));
+        resultBox.replaceChildren(el("div", {
+          className: "alert warn"
+        }, "该考号在此筛选条件下暂无成绩。"));
         return;
       }
-
-      const tableBody = el("tbody");
-      for (const r of rows) {
-        const ratio = Number(r.full_score) > 0 ? (Number(r.score) / Number(r.full_score)) * 100 : 0;
-        tableBody.appendChild(
-          el(
-            "tr",
-            {},
-            el("td", {}, el("strong", { text: r.exam_name }), el("div", { className: "cell-sub", text: formatTime(r.exam_time) })),
-            el("td", { text: r.subject }),
-            el("td", { text: r.class_name || "-" }),
-            el("td", { className: "num", text: `${r.score} / ${r.full_score}` }),
-            el("td", { className: "num", text: ratio.toFixed(1) + "%" }),
-            el("td", { className: "num", text: r.rank ? `第 ${r.rank} 名` : "-" }),
-            el("td", { text: r.remark || "-" }),
-            el("td", { className: "cell-sub", text: formatSubScores(r.sub_scores) })
-          )
-        );
-      }
-
-      // 小题分明细：按考试分块展示每道题/分项的得分
-      const detailBlocks = [];
-      for (const r of rows) {
-        if (!Array.isArray(r.sub_scores) || r.sub_scores.length === 0) continue;
-        detailBlocks.push(
-          el(
-            "div",
-            { className: "sub-score-block" },
-            el("div", { className: "section-title" }, `${r.exam_name} · ${r.subject} 小题分`),
-            el(
-              "div",
-              { className: "sub-score-grid" },
-              ...r.sub_scores.map((s) =>
-                el("div", { className: "sub-score-item" },
-                  el("span", { text: String(s.label ?? "") }),
-                  el("strong", { text: String(s.score ?? "") }))
-              )
-            )
-          )
-        );
-      }
-
-      const dlBtn = el("button", { className: "btn small", type: "button", text: "下载成绩单 CSV" });
-      dlBtn.addEventListener("click", () => {
-        const csvCell = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
-        const lines = ["考试名称,考试时间,科目,班级,分数,满分,得分率,名次,备注,小题分"];
-        for (const r of rows) {
-          const ratio = Number(r.full_score) > 0 ? ((Number(r.score) / Number(r.full_score)) * 100).toFixed(1) + "%" : "";
-          lines.push([
-            r.exam_name, formatTime(r.exam_time), r.subject, r.class_name || "",
-            r.score, r.full_score, ratio, r.rank ?? "", r.remark || "",
-            Array.isArray(r.sub_scores) && r.sub_scores.length ? formatSubScores(r.sub_scores) : "",
-          ].map(csvCell).join(","));
+      var tableBody = el("tbody");
+      var _iterator12 = _createForOfIteratorHelper(rows),
+        _step12;
+      try {
+        for (_iterator12.s(); !(_step12 = _iterator12.n()).done;) {
+          var r = _step12.value;
+          var ratio = Number(r.full_score) > 0 ? Number(r.score) / Number(r.full_score) * 100 : 0;
+          tableBody.appendChild(el("tr", {}, el("td", {}, el("strong", {
+            text: r.exam_name
+          }), el("div", {
+            className: "cell-sub",
+            text: formatTime(r.exam_time)
+          })), el("td", {
+            text: r.subject
+          }), el("td", {
+            text: r.class_name || "-"
+          }), el("td", {
+            className: "num",
+            text: "".concat(r.score, " / ").concat(r.full_score)
+          }), el("td", {
+            className: "num",
+            text: ratio.toFixed(1) + "%"
+          }), el("td", {
+            className: "num",
+            text: r.rank ? "\u7B2C ".concat(r.rank, " \u540D") : "-"
+          }), el("td", {
+            text: r.remark || "-"
+          }), el("td", {
+            className: "cell-sub",
+            text: formatSubScores(r.sub_scores)
+          })));
         }
-        const blob = new Blob(["\uFEFF" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
-        const url = URL.createObjectURL(blob);
-        const a = el("a", { href: url, download: `成绩单_${examNo}.csv` });
+      } catch (err) {
+        _iterator12.e(err);
+      } finally {
+        _iterator12.f();
+      }
+      var detailBlocks = [];
+      var _iterator13 = _createForOfIteratorHelper(rows),
+        _step13;
+      try {
+        for (_iterator13.s(); !(_step13 = _iterator13.n()).done;) {
+          var _r = _step13.value;
+          if (!Array.isArray(_r.sub_scores) || _r.sub_scores.length === 0) continue;
+          detailBlocks.push(el("div", {
+            className: "sub-score-block"
+          }, el("div", {
+            className: "section-title"
+          }, "".concat(_r.exam_name, " \xB7 ").concat(_r.subject, " \u5C0F\u9898\u5206")), _callSpread(el, void 0, ["div", {
+            className: "sub-score-grid"
+          }].concat(_toConsumableArray(_r.sub_scores.map(function (s) {
+            var _s$label, _s$score;
+            return el("div", {
+              className: "sub-score-item"
+            }, el("span", {
+              text: String((_s$label = s.label) !== null && _s$label !== void 0 ? _s$label : "")
+            }), el("strong", {
+              text: String((_s$score = s.score) !== null && _s$score !== void 0 ? _s$score : "")
+            }));
+          }))))));
+        }
+      } catch (err) {
+        _iterator13.e(err);
+      } finally {
+        _iterator13.f();
+      }
+      var dlBtn = el("button", {
+        className: "btn small",
+        type: "button",
+        text: "下载成绩单 CSV"
+      });
+      dlBtn.addEventListener("click", function () {
+        var csvCell = function csvCell(v) {
+          return "\"".concat(String(v !== null && v !== void 0 ? v : "").replace(/"/g, '""'), "\"");
+        };
+        var lines = ["考试名称,考试时间,科目,班级,分数,满分,得分率,名次,备注,小题分"];
+        var _iterator14 = _createForOfIteratorHelper(rows),
+          _step14;
+        try {
+          for (_iterator14.s(); !(_step14 = _iterator14.n()).done;) {
+            var _r$rank;
+            var r = _step14.value;
+            var ratio = Number(r.full_score) > 0 ? (Number(r.score) / Number(r.full_score) * 100).toFixed(1) + "%" : "";
+            lines.push([r.exam_name, formatTime(r.exam_time), r.subject, r.class_name || "", r.score, r.full_score, ratio, (_r$rank = r.rank) !== null && _r$rank !== void 0 ? _r$rank : "", r.remark || "", Array.isArray(r.sub_scores) && r.sub_scores.length ? formatSubScores(r.sub_scores) : ""].map(csvCell).join(","));
+          }
+        } catch (err) {
+          _iterator14.e(err);
+        } finally {
+          _iterator14.f();
+        }
+        var blob = new Blob(["\uFEFF" + lines.join("\r\n")], {
+          type: "text/csv;charset=utf-8"
+        });
+        var url = URL.createObjectURL(blob);
+        var a = el("a", {
+          href: url,
+          download: "\u6210\u7EE9\u5355_".concat(examNo, ".csv")
+        });
         document.body.appendChild(a);
         a.click();
         a.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        setTimeout(function () {
+          return URL.revokeObjectURL(url);
+        }, 1000);
       });
-
-      resultBox.replaceChildren(
-        el(
-          "div",
-          { className: "profile" },
-          el("span", { className: "badge" }, `花名册序号 ${record.student_seq}`),
-          el("span", { className: "muted" }, `作用域：${record.roster_scope || "-"}`),
-          el("span", { className: "muted" }, `共 ${rows.length} 条成绩`),
-          dlBtn
-        ),
-        el(
-          "div",
-          { className: "table-wrap" },
-          el(
-            "table",
-            {},
-            el(
-              "thead",
-              {},
-              el(
-                "tr",
-                {},
-                ...["考试名称 / 时间", "科目", "班级", "分数 / 满分", "得分率", "名次", "备注", "小题分"].map((h) =>
-                  el("th", { text: h })
-                )
-              )
-            ),
-            tableBody
-          )
-        ),
-        ...detailBlocks
-      );
+      _callSpread(resultBox.replaceChildren, resultBox, [el("div", {
+        className: "profile"
+      }, el("span", {
+        className: "badge"
+      }, "\u82B1\u540D\u518C\u5E8F\u53F7 ".concat(record.student_seq)), el("span", {
+        className: "muted"
+      }, "\u4F5C\u7528\u57DF\uFF1A".concat(record.roster_scope || "-")), el("span", {
+        className: "muted"
+      }, "\u5171 ".concat(rows.length, " \u6761\u6210\u7EE9")), dlBtn), el("div", {
+        className: "table-wrap"
+      }, el("table", {}, el("thead", {}, _callSpread(el, void 0, ["tr", {}].concat(_toConsumableArray(["考试名称 / 时间", "科目", "班级", "分数 / 满分", "得分率", "名次", "备注", "小题分"].map(function (h) {
+        return el("th", {
+          text: h
+        });
+      }))))), tableBody))].concat(detailBlocks));
     } catch (err) {
-      resultBox.replaceChildren(el("div", { className: "alert error" }, err.message));
+      resultBox.replaceChildren(el("div", {
+        className: "alert error"
+      }, err.message));
     }
   });
 }
-
-// ===== web/js/teacher.js =====
-// 教师端：登录、创建考试（班级固定）、CSV / Excel 报告导入预览（姓名在库内转为花名册序号）、发布/撤回
-const api = { signIn, signOut, getSession, listExams, createExam, updateExam, deleteExam, importScores, setExamStatus, getSyncJob, resyncSite };
-
+var api = {
+  signIn: signIn,
+  signOut: signOut,
+  getSession: getSession,
+  listExams: listExams,
+  createExam: createExam,
+  updateExam: updateExam,
+  deleteExam: deleteExam,
+  importScores: importScores,
+  setExamStatus: setExamStatus,
+  getSyncJob: getSyncJob,
+  resyncSite: resyncSite
+};
 function downloadTemplate() {
-  const blob = new Blob([buildCsvTemplate()], { type: "text/csv;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
-  const a = el("a", { href: url, download: "成绩导入模板.csv" });
+  var blob = new Blob([buildCsvTemplate()], {
+    type: "text/csv;charset=utf-8"
+  });
+  var url = URL.createObjectURL(blob);
+  var a = el("a", {
+    href: url,
+    download: "成绩导入模板.csv"
+  });
   document.body.appendChild(a);
   a.click();
   a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  setTimeout(function () {
+    return URL.revokeObjectURL(url);
+  }, 1000);
 }
-
 function renderLogin(container, onLogin) {
-  const email = el("input", { className: "input", type: "email", required: "required", placeholder: "教师邮箱" });
-  const password = el("input", { className: "input", type: "password", required: "required", placeholder: "密码" });
-  const errBox = el("div", { className: "alert error", style: "display:none" });
-
-  const form = el(
-    "form",
-    { className: "stack" },
-    el("label", { className: "field" }, el("span", { text: "邮箱" }), email),
-    el("label", { className: "field" }, el("span", { text: "密码" }), password),
-    errBox,
-    el("button", { className: "btn primary", type: "submit" }, "登录教师端")
-  );
-
-  form.addEventListener("submit", async (ev) => {
-    ev.preventDefault();
-    errBox.style.display = "none";
-    try {
-      const session = await api.signIn(email.value.trim(), password.value);
-      onLogin(session);
-    } catch (err) {
-      errBox.textContent = err.message;
-      errBox.style.display = "block";
-    }
+  var email = el("input", {
+    className: "input",
+    type: "email",
+    required: "required",
+    placeholder: "教师邮箱"
   });
-
-  container.replaceChildren(
-    el(
-      "section",
-      { className: "card narrow-card" },
-      el("h2", { className: "card-title" }, "教师登录"),
-      el("p", { className: "sub" }, "仅拥有教师角色的账号可上传与发布成绩。"),
-      form
-    )
-  );
+  var password = el("input", {
+    className: "input",
+    type: "password",
+    required: "required",
+    placeholder: "密码"
+  });
+  var errBox = el("div", {
+    className: "alert error",
+    style: "display:none"
+  });
+  var form = el("form", {
+    className: "stack"
+  }, el("label", {
+    className: "field"
+  }, el("span", {
+    text: "邮箱"
+  }), email), el("label", {
+    className: "field"
+  }, el("span", {
+    text: "密码"
+  }), password), errBox, el("button", {
+    className: "btn primary",
+    type: "submit"
+  }, "登录教师端"));
+  form.addEventListener("submit", function () {
+    var _ref3 = _asyncToGenerator(_regenerator().m(function _callee(ev) {
+      var session, _t;
+      return _regenerator().w(function (_context) {
+        while (1) switch (_context.p = _context.n) {
+          case 0:
+            ev.preventDefault();
+            errBox.style.display = "none";
+            _context.p = 1;
+            _context.n = 2;
+            return api.signIn(email.value.trim(), password.value);
+          case 2:
+            session = _context.v;
+            onLogin(session);
+            _context.n = 4;
+            break;
+          case 3:
+            _context.p = 3;
+            _t = _context.v;
+            errBox.textContent = _t.message;
+            errBox.style.display = "block";
+          case 4:
+            return _context.a(2);
+        }
+      }, _callee, null, [[1, 3]]);
+    }));
+    return function (_x9) {
+      return _ref3.apply(this, arguments);
+    };
+  }());
+  container.replaceChildren(el("section", {
+    className: "card narrow-card"
+  }, el("h2", {
+    className: "card-title"
+  }, "教师登录"), el("p", {
+    className: "sub"
+  }, "仅拥有教师角色的账号可上传与发布成绩。"), form));
 }
-
 function renderTeacher(container) {
-  const session = api.getSession();
+  var session = api.getSession();
   if (!session) {
-    renderLogin(container, () => renderTeacher(container));
+    renderLogin(container, function () {
+      return renderTeacher(container);
+    });
     return;
   }
   renderWorkspace(container, session);
 }
-
 function renderWorkspace(container, session) {
-  const notice = el("div", { className: "notice", style: "display:none" });
-  const examList = el("div", { className: "stack" });
-  const importArea = el("div", { className: "import-area" });
-  const editArea = el("div", { className: "import-area" });
-
-  const nameInput = el("input", { className: "input", placeholder: "如：2026 秋季学期期中考试" });
-  const timeInput = el("input", { className: "input", type: "datetime-local" });
-  const subjectInput = el("input", { className: "input", placeholder: "如：数学" });
-  const fullScoreInput = el("input", { className: "input", type: "number", step: "0.5", min: "1", value: "100" });
-
-  const createForm = el(
-    "form",
-    { className: "grid-form" },
-    el("label", { className: "field" }, el("span", { text: "考试名称 *" }), nameInput),
-    el("label", { className: "field" }, el("span", { text: "考试时间 *" }), timeInput),
-    el("label", { className: "field" }, el("span", { text: "科目 *" }), subjectInput),
-    el("label", { className: "field" }, el("span", { text: "满分 *" }), fullScoreInput),
-    el("div", { className: "full" }, el("p", { className: "hint" }, `固定班级：${FIXED_CLASS}（全系统统一，无需填写；序号在该班级内跨考试固定）`)),
-    el("div", { className: "full" }, el("button", { className: "btn primary", type: "submit" }, "创建考试（草稿）"))
-  );
-
-  const syncBox = el("div", { className: "sync-box" });
-
-  function showNotice(message, kind = "info") {
-    notice.className = `notice ${kind}`;
+  var notice = el("div", {
+    className: "notice",
+    style: "display:none"
+  });
+  var examList = el("div", {
+    className: "stack"
+  });
+  var importArea = el("div", {
+    className: "import-area"
+  });
+  var editArea = el("div", {
+    className: "import-area"
+  });
+  var nameInput = el("input", {
+    className: "input",
+    placeholder: "如：2026 秋季学期期中考试"
+  });
+  var timeInput = el("input", {
+    className: "input",
+    type: "datetime-local"
+  });
+  var subjectInput = el("input", {
+    className: "input",
+    placeholder: "如：数学"
+  });
+  var fullScoreInput = el("input", {
+    className: "input",
+    type: "number",
+    step: "0.5",
+    min: "1",
+    value: "100"
+  });
+  var createForm = el("form", {
+    className: "grid-form"
+  }, el("label", {
+    className: "field"
+  }, el("span", {
+    text: "考试名称 *"
+  }), nameInput), el("label", {
+    className: "field"
+  }, el("span", {
+    text: "考试时间 *"
+  }), timeInput), el("label", {
+    className: "field"
+  }, el("span", {
+    text: "科目 *"
+  }), subjectInput), el("label", {
+    className: "field"
+  }, el("span", {
+    text: "满分 *"
+  }), fullScoreInput), el("div", {
+    className: "full"
+  }, el("p", {
+    className: "hint"
+  }, "\u56FA\u5B9A\u73ED\u7EA7\uFF1A".concat(FIXED_CLASS, "\uFF08\u5168\u7CFB\u7EDF\u7EDF\u4E00\uFF0C\u65E0\u9700\u586B\u5199\uFF1B\u5E8F\u53F7\u5728\u8BE5\u73ED\u7EA7\u5185\u8DE8\u8003\u8BD5\u56FA\u5B9A\uFF09"))), el("div", {
+    className: "full"
+  }, el("button", {
+    className: "btn primary",
+    type: "submit"
+  }, "创建考试（草稿）")));
+  var syncBox = el("div", {
+    className: "sync-box"
+  });
+  function showNotice(message) {
+    var kind = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : "info";
+    notice.className = "notice ".concat(kind);
     notice.textContent = message;
     notice.style.display = "block";
   }
-
   function renderImportPanel(exam) {
     editArea.replaceChildren();
-    const fileInput = el("input", { className: "input", type: "file", accept: ".csv,.txt,.xlsx,text/csv" });
-    const preview = el("div", { className: "stack" });
-    let parsed = null;
-    let state = null;
-    let scoreColumn = null;
-
+    var fileInput = el("input", {
+      className: "input",
+      type: "file",
+      accept: ".csv,.txt,.xlsx,text/csv"
+    });
+    var preview = el("div", {
+      className: "stack"
+    });
+    var parsed = null;
+    var state = null;
+    var scoreColumn = null;
     function renderPreview() {
+      var _state$subColumns$len, _state$subColumns, _state$subColumns$len2, _state$subColumns2;
       preview.replaceChildren();
       if (!state) return;
-      const auto = state.columns.score;
-      const chosen = scoreColumn ?? auto;
-
-      const options = [el("option", { value: "-1" }, "自动识别（推荐）")];
-      for (let i = 0; i < state.header.length; i++) {
+      var auto = state.columns.score;
+      var chosen = scoreColumn !== null && scoreColumn !== void 0 ? scoreColumn : auto;
+      var options = [el("option", {
+        value: "-1"
+      }, "自动识别（推荐）")];
+      for (var i = 0; i < state.header.length; i++) {
         if (!state.header[i]) continue;
-        options.push(el("option", { value: String(i) }, `${colIndexToLetters(i)} 列：${state.header[i]}`));
+        options.push(el("option", {
+          value: String(i)
+        }, "".concat(colIndexToLetters(i), " \u5217\uFF1A").concat(state.header[i])));
       }
-      const scoreSelect = el("select", { className: "select" }, ...options);
-      scoreSelect.value = String(scoreColumn ?? -1);
-      scoreSelect.addEventListener("change", () => {
-        const v = Number(scoreSelect.value);
+      var scoreSelect = el.apply(void 0, ["select", {
+        className: "select"
+      }].concat(options));
+      scoreSelect.value = String(scoreColumn !== null && scoreColumn !== void 0 ? scoreColumn : -1);
+      scoreSelect.addEventListener("change", function () {
+        var v = Number(scoreSelect.value);
         scoreColumn = v < 0 ? null : v;
         renderPreview();
       });
-
-      const colsInfo = [
-        "考号 忽略（按名单重分配）",
-        state.columns.name >= 0 ? `姓名 ${colIndexToLetters(state.columns.name)}` : "姓名 无",
-        `分数 ${auto >= 0 ? colIndexToLetters(auto) : "未识别"}`,
-        `小题分 ${state.subColumns?.length ?? 0} 列`,
-      ].join(" · ");
-      const subNote = (state.subColumns?.length ?? 0) > 0
-        ? `\n已识别小题分列：${state.subColumns.map((c) => c.label).join("、")}，将随成绩一同发布供学生查看。`
-        : "";
-      const nameNote = "\n导入时只读取姓名：考号由 Supabase 名单按姓名重分配，成绩单自带的考号列不生效；不在名单内的姓名将被直接跳过。";
-      preview.appendChild(
-        el("div", { className: "alert info" },
-          `已自动识别工作表「${state.sheetName}」：表头第 ${state.headerRow + 1} 行，${state.dataRows} 行数据（${colsInfo}）。` +
-          `\n分数列来源：${state.scoreReason || "未识别"}${chosen >= 0 && scoreColumn !== null ? " → 已手动指定" : ""}。` +
-          `\n班级固定为 ${FIXED_CLASS}，无需在成绩单中填写。${nameNote}${subNote}`)
-      );
-      preview.appendChild(
-        el("label", { className: "field" }, el("span", { text: "分数列（自动识别不准时可手动指定，选「自动识别」恢复）" }), scoreSelect)
-      );
-
+      var colsInfo = ["考号 忽略（按名单重分配）", state.columns.name >= 0 ? "\u59D3\u540D ".concat(colIndexToLetters(state.columns.name)) : "姓名 无", "\u5206\u6570 ".concat(auto >= 0 ? colIndexToLetters(auto) : "未识别"), "\u5C0F\u9898\u5206 ".concat((_state$subColumns$len = (_state$subColumns = state.subColumns) === null || _state$subColumns === void 0 ? void 0 : _state$subColumns.length) !== null && _state$subColumns$len !== void 0 ? _state$subColumns$len : 0, " \u5217")].join(" · ");
+      var subNote = ((_state$subColumns$len2 = (_state$subColumns2 = state.subColumns) === null || _state$subColumns2 === void 0 ? void 0 : _state$subColumns2.length) !== null && _state$subColumns$len2 !== void 0 ? _state$subColumns$len2 : 0) > 0 ? "\n\u5DF2\u8BC6\u522B\u5C0F\u9898\u5206\u5217\uFF1A".concat(state.subColumns.map(function (c) {
+        return c.label;
+      }).join("、"), "\uFF0C\u5C06\u968F\u6210\u7EE9\u4E00\u540C\u53D1\u5E03\u4F9B\u5B66\u751F\u67E5\u770B\u3002") : "";
+      var nameNote = "\n导入时只读取姓名：考号由 Supabase 名单按姓名重分配，成绩单自带的考号列不生效；不在名单内的姓名将被直接跳过。";
+      preview.appendChild(el("div", {
+        className: "alert info"
+      }, "\u5DF2\u81EA\u52A8\u8BC6\u522B\u5DE5\u4F5C\u8868\u300C".concat(state.sheetName, "\u300D\uFF1A\u8868\u5934\u7B2C ").concat(state.headerRow + 1, " \u884C\uFF0C").concat(state.dataRows, " \u884C\u6570\u636E\uFF08").concat(colsInfo, "\uFF09\u3002") + "\n\u5206\u6570\u5217\u6765\u6E90\uFF1A".concat(state.scoreReason || "未识别").concat(chosen >= 0 && scoreColumn !== null ? " → 已手动指定" : "", "\u3002") + "\n\u73ED\u7EA7\u56FA\u5B9A\u4E3A ".concat(FIXED_CLASS, "\uFF0C\u65E0\u9700\u5728\u6210\u7EE9\u5355\u4E2D\u586B\u5199\u3002").concat(nameNote).concat(subNote)));
+      preview.appendChild(el("label", {
+        className: "field"
+      }, el("span", {
+        text: "分数列（自动识别不准时可手动指定，选「自动识别」恢复）"
+      }), scoreSelect));
       if (chosen < 0) {
         parsed = null;
-        preview.appendChild(el("div", { className: "alert warn" }, "未能自动识别分数列，请在上方手动选择分数所在列后继续。"));
+        preview.appendChild(el("div", {
+          className: "alert warn"
+        }, "未能自动识别分数列，请在上方手动选择分数所在列后继续。"));
         return;
       }
-
-      let result;
+      var result;
       try {
-        result = rowsToImportData(state, exam.full_score, { scoreColumn: chosen });
+        result = rowsToImportData(state, exam.full_score, {
+          scoreColumn: chosen
+        });
       } catch (err) {
         parsed = null;
-        preview.appendChild(el("div", { className: "alert error" }, err.message));
+        preview.appendChild(el("div", {
+          className: "alert error"
+        }, err.message));
         return;
       }
       parsed = result.errors.length ? null : result.data;
-      const errors = result.errors.slice(0, 10);
-      preview.appendChild(
-        el(
-          "div",
-          { className: errors.length ? "alert error" : "alert success" },
-          errors.length
-            ? `发现 ${result.errors.length} 处校验错误（显示前 10 条），请修正后再导入：\n${errors.join("\n")}`
-            : `校验通过，共 ${result.data.length} 条成绩。导入时考号按姓名从名单重分配，姓名将在数据库内转换为「${FIXED_CLASS}」的固定花名册序号；不在名单内的姓名会被跳过。`
-        )
-      );
+      var errors = result.errors.slice(0, 10);
+      preview.appendChild(el("div", {
+        className: errors.length ? "alert error" : "alert success"
+      }, errors.length ? "\u53D1\u73B0 ".concat(result.errors.length, " \u5904\u6821\u9A8C\u9519\u8BEF\uFF08\u663E\u793A\u524D 10 \u6761\uFF09\uFF0C\u8BF7\u4FEE\u6B63\u540E\u518D\u5BFC\u5165\uFF1A\n").concat(errors.join("\n")) : "\u6821\u9A8C\u901A\u8FC7\uFF0C\u5171 ".concat(result.data.length, " \u6761\u6210\u7EE9\u3002\u5BFC\u5165\u65F6\u8003\u53F7\u6309\u59D3\u540D\u4ECE\u540D\u5355\u91CD\u5206\u914D\uFF0C\u59D3\u540D\u5C06\u5728\u6570\u636E\u5E93\u5185\u8F6C\u6362\u4E3A\u300C").concat(FIXED_CLASS, "\u300D\u7684\u56FA\u5B9A\u82B1\u540D\u518C\u5E8F\u53F7\uFF1B\u4E0D\u5728\u540D\u5355\u5185\u7684\u59D3\u540D\u4F1A\u88AB\u8DF3\u8FC7\u3002")));
       if (!errors.length) {
-        const rows = result.data.slice(0, 10).map((r) =>
-          el(
-            "tr",
-            {},
-            el("td", { text: r.exam_no || "（按名单分配）" }),
-            el("td", { text: r.name }),
-            el("td", { className: "num", text: String(r.score) }),
-            el("td", { className: "num", text: r.rank ?? "-" }),
-            el("td", { text: formatSubScores(r.sub_scores) })
-          )
-        );
-        preview.appendChild(
-          el(
-            "div",
-            { className: "table-wrap" },
-            el(
-              "table",
-              {},
-              el("thead", {}, el("tr", {}, ...["考号", "姓名（不入库）", "分数", "名次", "小题分"].map((h) => el("th", { text: h })))),
-              el("tbody", {}, ...rows)
-            )
-          )
-        );
-        preview.appendChild(
-          el("p", { className: "hint" }, result.data.length > 10 ? `仅预览前 10 行，导入将处理全部 ${result.data.length} 行。` : "")
-        );
+        var rows = result.data.slice(0, 10).map(function (r) {
+          var _r$rank2;
+          return el("tr", {}, el("td", {
+            text: r.exam_no || "（按名单分配）"
+          }), el("td", {
+            text: r.name
+          }), el("td", {
+            className: "num",
+            text: String(r.score)
+          }), el("td", {
+            className: "num",
+            text: (_r$rank2 = r.rank) !== null && _r$rank2 !== void 0 ? _r$rank2 : "-"
+          }), el("td", {
+            text: formatSubScores(r.sub_scores)
+          }));
+        });
+        preview.appendChild(el("div", {
+          className: "table-wrap"
+        }, el("table", {}, el("thead", {}, _callSpread(el, void 0, ["tr", {}].concat(_toConsumableArray(["考号", "姓名（不入库）", "分数", "名次", "小题分"].map(function (h) {
+          return el("th", {
+            text: h
+          });
+        }))))), el.apply(void 0, ["tbody", {}].concat(_toConsumableArray(rows))))));
+        preview.appendChild(el("p", {
+          className: "hint"
+        }, result.data.length > 10 ? "\u4EC5\u9884\u89C8\u524D 10 \u884C\uFF0C\u5BFC\u5165\u5C06\u5904\u7406\u5168\u90E8 ".concat(result.data.length, " \u884C\u3002") : ""));
       }
     }
-
-    fileInput.addEventListener("change", async () => {
-      parsed = null;
-      state = null;
-      scoreColumn = null;
-      preview.replaceChildren();
-      const file = fileInput.files?.[0];
-      if (!file) return;
-      preview.appendChild(el("div", { className: "alert info" }, "正在解析文件…"));
-      try {
-        state = await readImportFile(file, { subject: exam.subject, fullScore: exam.full_score });
-        renderPreview();
-      } catch (err) {
-        preview.replaceChildren(el("div", { className: "alert error" }, err.message));
+    fileInput.addEventListener("change", _asyncToGenerator(_regenerator().m(function _callee2() {
+      var _fileInput$files;
+      var file, _t2;
+      return _regenerator().w(function (_context2) {
+        while (1) switch (_context2.p = _context2.n) {
+          case 0:
+            parsed = null;
+            state = null;
+            scoreColumn = null;
+            preview.replaceChildren();
+            file = (_fileInput$files = fileInput.files) === null || _fileInput$files === void 0 ? void 0 : _fileInput$files[0];
+            if (file) {
+              _context2.n = 1;
+              break;
+            }
+            return _context2.a(2);
+          case 1:
+            preview.appendChild(el("div", {
+              className: "alert info"
+            }, "正在解析文件…"));
+            _context2.p = 2;
+            _context2.n = 3;
+            return readImportFile(file, {
+              subject: exam.subject,
+              fullScore: exam.full_score
+            });
+          case 3:
+            state = _context2.v;
+            renderPreview();
+            _context2.n = 5;
+            break;
+          case 4:
+            _context2.p = 4;
+            _t2 = _context2.v;
+            preview.replaceChildren(el("div", {
+              className: "alert error"
+            }, _t2.message));
+          case 5:
+            return _context2.a(2);
+        }
+      }, _callee2, null, [[2, 4]]);
+    })));
+    var importBtn = el("button", {
+      className: "btn primary",
+      type: "button"
+    }, "确认导入成绩");
+    importBtn.addEventListener("click", _asyncToGenerator(_regenerator().m(function _callee3() {
+      var res, _t3;
+      return _regenerator().w(function (_context3) {
+        while (1) switch (_context3.p = _context3.n) {
+          case 0:
+            if (parsed) {
+              _context3.n = 1;
+              break;
+            }
+            showNotice("请先选择通过校验的 CSV / Excel 文件", "warn");
+            return _context3.a(2);
+          case 1:
+            importBtn.disabled = true;
+            _context3.p = 2;
+            _context3.n = 3;
+            return api.importScores(exam.id, parsed);
+          case 3:
+            res = _context3.v;
+            showNotice("\u6210\u529F\u5BFC\u5165 ".concat(res.imported, " \u6761\u6210\u7EE9").concat(res.skipped ? "\uFF0C\u8DF3\u8FC7 ".concat(res.skipped, " \u884C\uFF08\u59D3\u540D\u4E0D\u5728\u540D\u5355\u5185\uFF09") : "", "\uFF08\u7248\u672C v").concat(res.version, "\uFF09\u3002\u8003\u53F7\u5747\u7531\u540D\u5355\u6309\u59D3\u540D\u5206\u914D\uFF1B\u8003\u8BD5\u5DF2\u56DE\u5230\u8349\u7A3F\u6001\uFF0C\u8BF7\u70B9\u51FB\u300C\u53D1\u5E03\u300D\uFF0C\u6700\u65B0\u6210\u7EE9\u4F1A\u91CD\u65B0\u5185\u7F6E\u8FDB\u9875\u9762\u3002"), "success");
+            importArea.replaceChildren();
+            _context3.n = 4;
+            return refreshExams();
+          case 4:
+            _context3.n = 6;
+            break;
+          case 5:
+            _context3.p = 5;
+            _t3 = _context3.v;
+            showNotice(_t3.message, "error");
+          case 6:
+            _context3.p = 6;
+            importBtn.disabled = false;
+            return _context3.f(6);
+          case 7:
+            return _context3.a(2);
+        }
+      }, _callee3, null, [[2, 5, 6, 7]]);
+    })));
+    importArea.replaceChildren(el("section", {
+      className: "card"
+    }, el("div", {
+      className: "card-head"
+    }, el("h2", {
+      className: "card-title"
+    }, "\u5BFC\u5165\u6210\u7EE9\uFF1A".concat(exam.exam_name)), el("button", {
+      className: "btn ghost",
+      type: "button",
+      onClick: function onClick() {
+        return importArea.replaceChildren();
       }
+    }, "取消")), el("div", {
+      className: "actions"
+    }, el("button", {
+      className: "btn ghost",
+      type: "button",
+      onClick: downloadTemplate
+    }, "下载 CSV 模板")), el("label", {
+      className: "field"
+    }, el("span", {
+      text: "选择成绩文件（Excel .xlsx 成绩单 / CSV）"
+    }), fileInput), el("p", {
+      className: "hint"
+    }, "直接选 Excel 成绩单即可，无需整理：自动挑选最像成绩单的工作表，在前 30 行内定位表头，兼容多科成绩单（按本场考试科目选列），并按数值分布兜底推断分数列；标题、制表说明、合并表头、空行会自动跳过。导入只读取「姓名」列，成绩单自带的考号列一律忽略：考号由 Supabase 里的「姓名↔考号」名单按姓名重分配，不在名单内的姓名该行直接丢弃。题号列（如 1、第1题）与分项列（如 客观题、主观题）会自动识别为**小题分**，随成绩一同发布供学生查看。识别不准时可在下方手动指定分数列。CSV 支持 UTF-8 与 Excel ANSI(GBK)；旧版 .xls 请先另存为 .xlsx。"), preview, el("div", {
+      className: "actions"
+    }, importBtn)));
+    importArea.scrollIntoView({
+      behavior: "smooth",
+      block: "nearest"
     });
-
-    const importBtn = el("button", { className: "btn primary", type: "button" }, "确认导入成绩");
-    importBtn.addEventListener("click", async () => {
-      if (!parsed) {
-        showNotice("请先选择通过校验的 CSV / Excel 文件", "warn");
-        return;
-      }
-      importBtn.disabled = true;
-      try {
-        const res = await api.importScores(exam.id, parsed);
-        showNotice(
-          `成功导入 ${res.imported} 条成绩${res.skipped ? `，跳过 ${res.skipped} 行（姓名不在名单内）` : ""}（版本 v${res.version}）。考号均由名单按姓名分配；考试已回到草稿态，请点击「发布」，最新成绩会重新内置进页面。`,
-          "success"
-        );
-        importArea.replaceChildren();
-        await refreshExams();
-      } catch (err) {
-        showNotice(err.message, "error");
-      } finally {
-        importBtn.disabled = false;
-      }
-    });
-
-    importArea.replaceChildren(
-      el(
-        "section",
-        { className: "card" },
-        el(
-          "div",
-          { className: "card-head" },
-          el("h2", { className: "card-title" }, `导入成绩：${exam.exam_name}`),
-          el("button", { className: "btn ghost", type: "button", onClick: () => importArea.replaceChildren() }, "取消")
-        ),
-        el("div", { className: "actions" }, el("button", { className: "btn ghost", type: "button", onClick: downloadTemplate }, "下载 CSV 模板")),
-        el("label", { className: "field" }, el("span", { text: "选择成绩文件（Excel .xlsx 成绩单 / CSV）" }), fileInput),
-        el("p", { className: "hint" }, "直接选 Excel 成绩单即可，无需整理：自动挑选最像成绩单的工作表，在前 30 行内定位表头，兼容多科成绩单（按本场考试科目选列），并按数值分布兜底推断分数列；标题、制表说明、合并表头、空行会自动跳过。导入只读取「姓名」列，成绩单自带的考号列一律忽略：考号由 Supabase 里的「姓名↔考号」名单按姓名重分配，不在名单内的姓名该行直接丢弃。题号列（如 1、第1题）与分项列（如 客观题、主观题）会自动识别为**小题分**，随成绩一同发布供学生查看。识别不准时可在下方手动指定分数列。CSV 支持 UTF-8 与 Excel ANSI(GBK)；旧版 .xls 请先另存为 .xlsx。"),
-        preview,
-        el("div", { className: "actions" }, importBtn)
-      )
-    );
-    importArea.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }
-
-  // 编辑考试：只改名称/时间/科目/满分，固定班级与已发布的同步链路不变
   function renderEditPanel(exam) {
     importArea.replaceChildren();
-    const eName = el("input", { className: "input", value: exam.exam_name });
-    const eTime = el("input", { className: "input", type: "datetime-local", value: toLocalInput(exam.exam_time) });
-    const eSubject = el("input", { className: "input", value: exam.subject });
-    const eFull = el("input", { className: "input", type: "number", step: "0.5", min: "1", value: String(exam.full_score) });
-
-    const form = el(
-      "form",
-      { className: "grid-form" },
-      el("label", { className: "field" }, el("span", { text: "考试名称 *" }), eName),
-      el("label", { className: "field" }, el("span", { text: "考试时间 *" }), eTime),
-      el("label", { className: "field" }, el("span", { text: "科目 *" }), eSubject),
-      el("label", { className: "field" }, el("span", { text: "满分 *" }), eFull),
-      el("div", { className: "full" }, el("p", { className: "hint" }, `固定班级：${FIXED_CLASS}（不可修改）；已发布考试的改动会由 Webhook 自动同步。`)),
-      el("div", { className: "full actions" }, el("button", { className: "btn primary", type: "submit" }, "保存修改"))
-    );
-    form.addEventListener("submit", async (ev) => {
-      ev.preventDefault();
-      if (!eTime.value) { showNotice("请选择考试时间", "warn"); return; }
-      try {
-        await api.updateExam(exam.id, {
-          exam_name: eName.value.trim(),
-          exam_time: beijingInputToIso(eTime.value),
-          subject: eSubject.value.trim(),
-          full_score: Number(eFull.value),
-        });
-        showNotice(`已更新考试信息${exam.publish_status === "published" ? "，已发布考试的成绩会自动重新内置" : ""}。`, "success");
-        editArea.replaceChildren();
-        await refreshExams();
-      } catch (err) {
-        showNotice(err.message, "error");
-      }
+    var eName = el("input", {
+      className: "input",
+      value: exam.exam_name
     });
-
-    editArea.replaceChildren(
-      el(
-        "section",
-        { className: "card" },
-        el("div", { className: "card-head" },
-          el("h2", { className: "card-title" }, `编辑考试：${exam.exam_name}`),
-          el("button", { className: "btn ghost", type: "button", onClick: () => editArea.replaceChildren() }, "取消")),
-        form
-      )
-    );
-    editArea.scrollIntoView({ behavior: "smooth", block: "nearest" });
-  }
-
-  async function refreshExams() {
-    examList.replaceChildren(el("div", { className: "alert info" }, "正在加载考试列表…"));
-    try {
-      const exams = await api.listExams();
-      examList.replaceChildren();
-      if (exams.length === 0) {
-        examList.appendChild(el("p", { className: "hint" }, "暂无考试，请先在下方创建。"));
-        return;
-      }
-      for (const exam of exams) {
-        const statusBadge = el("span", { className: `badge ${exam.publish_status}` }, statusText(exam.publish_status));
-        const actions = [
-          el("button", { className: "btn small", type: "button", onClick: () => renderImportPanel(exam) }, "导入成绩"),
-          el("button", { className: "btn small", type: "button", onClick: () => renderEditPanel(exam) }, "编辑"),
-          el("button", {
-            className: "btn small ghost",
-            type: "button",
-            onClick: async () => {
-              if (!window.confirm(`确定删除考试「${exam.exam_name}」吗？该考试下所有成绩会一并删除，且无法恢复。`)) return;
-              try {
-                await api.deleteExam(exam.id);
-                showNotice(`已删除「${exam.exam_name}」及其成绩，成绩数据会自动重新内置。`, "info");
-                editArea.replaceChildren();
-                importArea.replaceChildren();
-                await refreshExams();
-              } catch (err) {
-                showNotice(err.message, "error");
+    var eTime = el("input", {
+      className: "input",
+      type: "datetime-local",
+      value: toLocalInput(exam.exam_time)
+    });
+    var eSubject = el("input", {
+      className: "input",
+      value: exam.subject
+    });
+    var eFull = el("input", {
+      className: "input",
+      type: "number",
+      step: "0.5",
+      min: "1",
+      value: String(exam.full_score)
+    });
+    var form = el("form", {
+      className: "grid-form"
+    }, el("label", {
+      className: "field"
+    }, el("span", {
+      text: "考试名称 *"
+    }), eName), el("label", {
+      className: "field"
+    }, el("span", {
+      text: "考试时间 *"
+    }), eTime), el("label", {
+      className: "field"
+    }, el("span", {
+      text: "科目 *"
+    }), eSubject), el("label", {
+      className: "field"
+    }, el("span", {
+      text: "满分 *"
+    }), eFull), el("div", {
+      className: "full"
+    }, el("p", {
+      className: "hint"
+    }, "\u56FA\u5B9A\u73ED\u7EA7\uFF1A".concat(FIXED_CLASS, "\uFF08\u4E0D\u53EF\u4FEE\u6539\uFF09\uFF1B\u5DF2\u53D1\u5E03\u8003\u8BD5\u7684\u6539\u52A8\u4F1A\u7531 Webhook \u81EA\u52A8\u540C\u6B65\u3002"))), el("div", {
+      className: "full actions"
+    }, el("button", {
+      className: "btn primary",
+      type: "submit"
+    }, "保存修改")));
+    form.addEventListener("submit", function () {
+      var _ref6 = _asyncToGenerator(_regenerator().m(function _callee4(ev) {
+        var _t4;
+        return _regenerator().w(function (_context4) {
+          while (1) switch (_context4.p = _context4.n) {
+            case 0:
+              ev.preventDefault();
+              if (eTime.value) {
+                _context4.n = 1;
+                break;
               }
-            },
-          }, "删除"),
-        ];
-        if (exam.publish_status !== "published") {
-          actions.push(
-            el("button", {
-              className: "btn small primary",
-              type: "button",
-              onClick: async () => {
-                try {
-                  await api.setExamStatus(exam.id, "publish");
-                  showNotice(`已发布「${exam.exam_name}」，成绩已触发重新内置，约 1–3 分钟后学生刷新页面生效。`, "success");
-                  await refreshExams();
-                } catch (err) {
-                  showNotice(err.message, "error");
+              showNotice("请选择考试时间", "warn");
+              return _context4.a(2);
+            case 1:
+              _context4.p = 1;
+              _context4.n = 2;
+              return api.updateExam(exam.id, {
+                exam_name: eName.value.trim(),
+                exam_time: beijingInputToIso(eTime.value),
+                subject: eSubject.value.trim(),
+                full_score: Number(eFull.value)
+              });
+            case 2:
+              showNotice("\u5DF2\u66F4\u65B0\u8003\u8BD5\u4FE1\u606F".concat(exam.publish_status === "published" ? "，已发布考试的成绩会自动重新内置" : "", "\u3002"), "success");
+              editArea.replaceChildren();
+              _context4.n = 3;
+              return refreshExams();
+            case 3:
+              _context4.n = 5;
+              break;
+            case 4:
+              _context4.p = 4;
+              _t4 = _context4.v;
+              showNotice(_t4.message, "error");
+            case 5:
+              return _context4.a(2);
+          }
+        }, _callee4, null, [[1, 4]]);
+      }));
+      return function (_x0) {
+        return _ref6.apply(this, arguments);
+      };
+    }());
+    editArea.replaceChildren(el("section", {
+      className: "card"
+    }, el("div", {
+      className: "card-head"
+    }, el("h2", {
+      className: "card-title"
+    }, "\u7F16\u8F91\u8003\u8BD5\uFF1A".concat(exam.exam_name)), el("button", {
+      className: "btn ghost",
+      type: "button",
+      onClick: function onClick() {
+        return editArea.replaceChildren();
+      }
+    }, "取消")), form));
+    editArea.scrollIntoView({
+      behavior: "smooth",
+      block: "nearest"
+    });
+  }
+  function refreshExams() {
+    return _refreshExams.apply(this, arguments);
+  }
+  function _refreshExams() {
+    _refreshExams = _asyncToGenerator(_regenerator().m(function _callee1() {
+      var exams, _iterator15, _step15, _loop2, _t0, _t1;
+      return _regenerator().w(function (_context10) {
+        while (1) switch (_context10.p = _context10.n) {
+          case 0:
+            examList.replaceChildren(el("div", {
+              className: "alert info"
+            }, "正在加载考试列表…"));
+            _context10.p = 1;
+            _context10.n = 2;
+            return api.listExams();
+          case 2:
+            exams = _context10.v;
+            examList.replaceChildren();
+            if (!(exams.length === 0)) {
+              _context10.n = 3;
+              break;
+            }
+            examList.appendChild(el("p", {
+              className: "hint"
+            }, "暂无考试，请先在下方创建。"));
+            return _context10.a(2);
+          case 3:
+            _iterator15 = _createForOfIteratorHelper(exams);
+            _context10.p = 4;
+            _loop2 = _regenerator().m(function _loop2() {
+              var exam, statusBadge, actions;
+              return _regenerator().w(function (_context1) {
+                while (1) switch (_context1.n) {
+                  case 0:
+                    exam = _step15.value;
+                    statusBadge = el("span", {
+                      className: "badge ".concat(exam.publish_status)
+                    }, statusText(exam.publish_status));
+                    actions = [el("button", {
+                      className: "btn small",
+                      type: "button",
+                      onClick: function onClick() {
+                        return renderImportPanel(exam);
+                      }
+                    }, "导入成绩"), el("button", {
+                      className: "btn small",
+                      type: "button",
+                      onClick: function onClick() {
+                        return renderEditPanel(exam);
+                      }
+                    }, "编辑"), el("button", {
+                      className: "btn small ghost",
+                      type: "button",
+                      onClick: function () {
+                        var _onClick3 = _asyncToGenerator(_regenerator().m(function _callee8() {
+                          var _t7;
+                          return _regenerator().w(function (_context8) {
+                            while (1) switch (_context8.p = _context8.n) {
+                              case 0:
+                                if (window.confirm("\u786E\u5B9A\u5220\u9664\u8003\u8BD5\u300C".concat(exam.exam_name, "\u300D\u5417\uFF1F\u8BE5\u8003\u8BD5\u4E0B\u6240\u6709\u6210\u7EE9\u4F1A\u4E00\u5E76\u5220\u9664\uFF0C\u4E14\u65E0\u6CD5\u6062\u590D\u3002"))) {
+                                  _context8.n = 1;
+                                  break;
+                                }
+                                return _context8.a(2);
+                              case 1:
+                                _context8.p = 1;
+                                _context8.n = 2;
+                                return api.deleteExam(exam.id);
+                              case 2:
+                                showNotice("\u5DF2\u5220\u9664\u300C".concat(exam.exam_name, "\u300D\u53CA\u5176\u6210\u7EE9\uFF0C\u6210\u7EE9\u6570\u636E\u4F1A\u81EA\u52A8\u91CD\u65B0\u5185\u7F6E\u3002"), "info");
+                                editArea.replaceChildren();
+                                importArea.replaceChildren();
+                                _context8.n = 3;
+                                return refreshExams();
+                              case 3:
+                                _context8.n = 5;
+                                break;
+                              case 4:
+                                _context8.p = 4;
+                                _t7 = _context8.v;
+                                showNotice(_t7.message, "error");
+                              case 5:
+                                return _context8.a(2);
+                            }
+                          }, _callee8, null, [[1, 4]]);
+                        }));
+                        function onClick() {
+                          return _onClick3.apply(this, arguments);
+                        }
+                        return onClick;
+                      }()
+                    }, "删除")];
+                    if (exam.publish_status !== "published") {
+                      actions.push(el("button", {
+                        className: "btn small primary",
+                        type: "button",
+                        onClick: function () {
+                          var _onClick4 = _asyncToGenerator(_regenerator().m(function _callee9() {
+                            var _t8;
+                            return _regenerator().w(function (_context9) {
+                              while (1) switch (_context9.p = _context9.n) {
+                                case 0:
+                                  _context9.p = 0;
+                                  _context9.n = 1;
+                                  return api.setExamStatus(exam.id, "publish");
+                                case 1:
+                                  showNotice("\u5DF2\u53D1\u5E03\u300C".concat(exam.exam_name, "\u300D\uFF0C\u6210\u7EE9\u5DF2\u89E6\u53D1\u91CD\u65B0\u5185\u7F6E\uFF0C\u7EA6 1\u20133 \u5206\u949F\u540E\u5B66\u751F\u5237\u65B0\u9875\u9762\u751F\u6548\u3002"), "success");
+                                  _context9.n = 2;
+                                  return refreshExams();
+                                case 2:
+                                  _context9.n = 4;
+                                  break;
+                                case 3:
+                                  _context9.p = 3;
+                                  _t8 = _context9.v;
+                                  showNotice(_t8.message, "error");
+                                case 4:
+                                  return _context9.a(2);
+                              }
+                            }, _callee9, null, [[0, 3]]);
+                          }));
+                          function onClick() {
+                            return _onClick4.apply(this, arguments);
+                          }
+                          return onClick;
+                        }()
+                      }, "发布"));
+                    } else {
+                      actions.push(el("button", {
+                        className: "btn small ghost",
+                        type: "button",
+                        onClick: function () {
+                          var _onClick5 = _asyncToGenerator(_regenerator().m(function _callee0() {
+                            var _t9;
+                            return _regenerator().w(function (_context0) {
+                              while (1) switch (_context0.p = _context0.n) {
+                                case 0:
+                                  _context0.p = 0;
+                                  _context0.n = 1;
+                                  return api.setExamStatus(exam.id, "archive");
+                                case 1:
+                                  showNotice("\u5DF2\u64A4\u56DE\u300C".concat(exam.exam_name, "\u300D\uFF0C\u9875\u9762\u5185\u7F6E\u6570\u636E\u4F1A\u81EA\u52A8\u540C\u6B65\u79FB\u9664\u3002"), "info");
+                                  _context0.n = 2;
+                                  return refreshExams();
+                                case 2:
+                                  _context0.n = 4;
+                                  break;
+                                case 3:
+                                  _context0.p = 3;
+                                  _t9 = _context0.v;
+                                  showNotice(_t9.message, "error");
+                                case 4:
+                                  return _context0.a(2);
+                              }
+                            }, _callee0, null, [[0, 3]]);
+                          }));
+                          function onClick() {
+                            return _onClick5.apply(this, arguments);
+                          }
+                          return onClick;
+                        }()
+                      }, "撤回"));
+                    }
+                    examList.appendChild(el("div", {
+                      className: "exam-item"
+                    }, el("div", {
+                      className: "exam-meta"
+                    }, el("strong", {
+                      text: exam.exam_name
+                    }), statusBadge, el("div", {
+                      className: "cell-sub"
+                    }, "".concat(exam.subject, " \xB7 ").concat(formatTime(exam.exam_time), " \xB7 \u6EE1\u5206 ").concat(exam.full_score, " \xB7 v").concat(exam.version, " \xB7 \u4F5C\u7528\u57DF ").concat(exam.roster_scope))), el.apply(void 0, ["div", {
+                      className: "actions"
+                    }].concat(actions))));
+                  case 1:
+                    return _context1.a(2);
                 }
-              },
-            }, "发布")
-          );
-        } else {
-          actions.push(
-            el("button", {
-              className: "btn small ghost",
-              type: "button",
-              onClick: async () => {
-                try {
-                  await api.setExamStatus(exam.id, "archive");
-                  showNotice(`已撤回「${exam.exam_name}」，页面内置数据会自动同步移除。`, "info");
-                  await refreshExams();
-                } catch (err) {
-                  showNotice(err.message, "error");
-                }
-              },
-            }, "撤回")
-          );
+              }, _loop2);
+            });
+            _iterator15.s();
+          case 5:
+            if ((_step15 = _iterator15.n()).done) {
+              _context10.n = 7;
+              break;
+            }
+            return _context10.d(_regeneratorValues(_loop2()), 6);
+          case 6:
+            _context10.n = 5;
+            break;
+          case 7:
+            _context10.n = 9;
+            break;
+          case 8:
+            _context10.p = 8;
+            _t0 = _context10.v;
+            _iterator15.e(_t0);
+          case 9:
+            _context10.p = 9;
+            _iterator15.f();
+            return _context10.f(9);
+          case 10:
+            _context10.n = 12;
+            break;
+          case 11:
+            _context10.p = 11;
+            _t1 = _context10.v;
+            showNotice(_t1.message, "error");
+            if (_t1.message.includes("登录")) renderTeacher(container);
+          case 12:
+            return _context10.a(2);
         }
-        examList.appendChild(
-          el(
-            "div",
-            { className: "exam-item" },
-            el(
-              "div",
-              { className: "exam-meta" },
-              el("strong", { text: exam.exam_name }),
-              statusBadge,
-              el("div", { className: "cell-sub" }, `${exam.subject} · ${formatTime(exam.exam_time)} · 满分 ${exam.full_score} · v${exam.version} · 作用域 ${exam.roster_scope}`)
-            ),
-            el("div", { className: "actions" }, ...actions)
-          )
-        );
-      }
-    } catch (err) {
-      showNotice(err.message, "error");
-      if (err.message.includes("登录")) renderTeacher(container);
-    }
+      }, _callee1, null, [[4, 8, 9, 10], [1, 11]]);
+    }));
+    return _refreshExams.apply(this, arguments);
   }
-
-  async function refreshSync() {
-    syncBox.textContent = "同步状态加载中…";
-    try {
-      const jobs = await api.getSyncJob();
-      const job = jobs[0];
-      if (!job) {
-        syncBox.textContent = "暂无同步记录";
-        return;
-      }
-      const map = { idle: "待同步", running: "同步中", success: "同步成功", failed: "同步失败" };
-      syncBox.replaceChildren(
-        el("p", {}, `状态：${map[job.status] || job.status} · 更新于 ${formatTime(job.updated_at)}`),
-        job.commit_sha ? el("p", { className: "muted" }, `最近提交：${job.commit_sha.slice(0, 8)}`) : null,
-        job.last_error ? el("p", { className: "alert error" }, `错误：${job.last_error}`) : null
-      );
-    } catch (err) {
-      syncBox.textContent = `状态读取失败：${err.message}`;
-    }
+  function refreshSync() {
+    return _refreshSync.apply(this, arguments);
   }
-
-  createForm.addEventListener("submit", async (ev) => {
-    ev.preventDefault();
-    if (!timeInput.value) {
-      showNotice("请选择考试时间", "warn");
-      return;
-    }
-    try {
-      await api.createExam({
-        exam_name: nameInput.value.trim(),
-        exam_time: beijingInputToIso(timeInput.value),
-        subject: subjectInput.value.trim(),
-        roster_scope: FIXED_CLASS,
-        full_score: Number(fullScoreInput.value),
-      });
-      showNotice("考试创建成功（草稿态），现在可以导入成绩。", "success");
-      createForm.reset();
-      fullScoreInput.value = "100";
-      await refreshExams();
-    } catch (err) {
-      showNotice(err.message, "error");
-    }
-  });
-
-  container.replaceChildren(
-    el(
-      "section",
-      { className: "card" },
-      el(
-        "div",
-        { className: "card-head" },
-        el("h2", { className: "card-title" }, "教师工作台"),
-        el("span", { className: "muted", text: session.email }),
-        el("button", { className: "btn ghost small", type: "button", onClick: async () => {
-          await api.signOut();
-          renderTeacher(container);
-        } }, "退出")
-      ),
-      notice,
-      el("h3", { className: "section-title" }, "考试列表"),
-      examList,
-      el("h3", { className: "section-title" }, "新建考试"),
-      createForm,
-      el("h3", { className: "section-title" }, "同步状态（成绩内置到页面）"),
-      el("p", { className: "hint" }, "每次导入、发布、编辑、删除或撤回，都会自动把最新成绩重新内置进页面 HTML；学生端无需联网查询成绩。若网络异常导致未生效，可点下方按钮手动重新内置。"),
-      syncBox,
-      el("div", { className: "actions" },
-        el("button", { className: "btn ghost small", type: "button", onClick: refreshSync }, "刷新同步状态"),
-        el("button", {
-          className: "btn small primary", type: "button",
-          onClick: async () => {
-            try {
-              await api.resyncSite();
+  function _refreshSync() {
+    _refreshSync = _asyncToGenerator(_regenerator().m(function _callee10() {
+      var jobs, job, map, _t10;
+      return _regenerator().w(function (_context11) {
+        while (1) switch (_context11.p = _context11.n) {
+          case 0:
+            syncBox.textContent = "同步状态加载中…";
+            _context11.p = 1;
+            _context11.n = 2;
+            return api.getSyncJob();
+          case 2:
+            jobs = _context11.v;
+            job = jobs[0];
+            if (job) {
+              _context11.n = 3;
+              break;
+            }
+            syncBox.textContent = "暂无同步记录";
+            return _context11.a(2);
+          case 3:
+            map = {
+              idle: "待同步",
+              running: "同步中",
+              success: "同步成功",
+              failed: "同步失败"
+            };
+            syncBox.replaceChildren(el("p", {}, "\u72B6\u6001\uFF1A".concat(map[job.status] || job.status, " \xB7 \u66F4\u65B0\u4E8E ").concat(formatTime(job.updated_at))), job.commit_sha ? el("p", {
+              className: "muted"
+            }, "\u6700\u8FD1\u63D0\u4EA4\uFF1A".concat(job.commit_sha.slice(0, 8))) : null, job.last_error ? el("p", {
+              className: "alert error"
+            }, "\u9519\u8BEF\uFF1A".concat(job.last_error)) : null);
+            _context11.n = 5;
+            break;
+          case 4:
+            _context11.p = 4;
+            _t10 = _context11.v;
+            syncBox.textContent = "\u72B6\u6001\u8BFB\u53D6\u5931\u8D25\uFF1A".concat(_t10.message);
+          case 5:
+            return _context11.a(2);
+        }
+      }, _callee10, null, [[1, 4]]);
+    }));
+    return _refreshSync.apply(this, arguments);
+  }
+  createForm.addEventListener("submit", function () {
+    var _ref7 = _asyncToGenerator(_regenerator().m(function _callee5(ev) {
+      var _t5;
+      return _regenerator().w(function (_context5) {
+        while (1) switch (_context5.p = _context5.n) {
+          case 0:
+            ev.preventDefault();
+            if (timeInput.value) {
+              _context5.n = 1;
+              break;
+            }
+            showNotice("请选择考试时间", "warn");
+            return _context5.a(2);
+          case 1:
+            _context5.p = 1;
+            _context5.n = 2;
+            return api.createExam({
+              exam_name: nameInput.value.trim(),
+              exam_time: beijingInputToIso(timeInput.value),
+              subject: subjectInput.value.trim(),
+              roster_scope: FIXED_CLASS,
+              full_score: Number(fullScoreInput.value)
+            });
+          case 2:
+            showNotice("考试创建成功（草稿态），现在可以导入成绩。", "success");
+            createForm.reset();
+            fullScoreInput.value = "100";
+            _context5.n = 3;
+            return refreshExams();
+          case 3:
+            _context5.n = 5;
+            break;
+          case 4:
+            _context5.p = 4;
+            _t5 = _context5.v;
+            showNotice(_t5.message, "error");
+          case 5:
+            return _context5.a(2);
+        }
+      }, _callee5, null, [[1, 4]]);
+    }));
+    return function (_x1) {
+      return _ref7.apply(this, arguments);
+    };
+  }());
+  container.replaceChildren(el("section", {
+    className: "card"
+  }, el("div", {
+    className: "card-head"
+  }, el("h2", {
+    className: "card-title"
+  }, "教师工作台"), el("span", {
+    className: "muted",
+    text: session.email
+  }), el("button", {
+    className: "btn ghost small",
+    type: "button",
+    onClick: function () {
+      var _onClick = _asyncToGenerator(_regenerator().m(function _callee6() {
+        return _regenerator().w(function (_context6) {
+          while (1) switch (_context6.n) {
+            case 0:
+              _context6.n = 1;
+              return api.signOut();
+            case 1:
+              renderTeacher(container);
+            case 2:
+              return _context6.a(2);
+          }
+        }, _callee6);
+      }));
+      function onClick() {
+        return _onClick.apply(this, arguments);
+      }
+      return onClick;
+    }()
+  }, "退出")), notice, el("h3", {
+    className: "section-title"
+  }, "考试列表"), examList, el("h3", {
+    className: "section-title"
+  }, "新建考试"), createForm, el("h3", {
+    className: "section-title"
+  }, "同步状态（成绩内置到页面）"), el("p", {
+    className: "hint"
+  }, "每次导入、发布、编辑、删除或撤回，都会自动把最新成绩重新内置进页面 HTML；学生端无需联网查询成绩。若网络异常导致未生效，可点下方按钮手动重新内置。"), syncBox, el("div", {
+    className: "actions"
+  }, el("button", {
+    className: "btn ghost small",
+    type: "button",
+    onClick: refreshSync
+  }, "刷新同步状态"), el("button", {
+    className: "btn small primary",
+    type: "button",
+    onClick: function () {
+      var _onClick2 = _asyncToGenerator(_regenerator().m(function _callee7() {
+        var _t6;
+        return _regenerator().w(function (_context7) {
+          while (1) switch (_context7.p = _context7.n) {
+            case 0:
+              _context7.p = 0;
+              _context7.n = 1;
+              return api.resyncSite();
+            case 1:
               showNotice("已请求重新内置成绩数据，约 1–3 分钟后学生刷新页面即可看到最新数据。", "success");
               setTimeout(refreshSync, 3000);
-            } catch (err) {
-              showNotice(err.message, "error");
-            }
-          },
-        }, "重新内置成绩数据")
-      )
-    ),
-    importArea,
-    editArea
-  );
-
+              _context7.n = 3;
+              break;
+            case 2:
+              _context7.p = 2;
+              _t6 = _context7.v;
+              showNotice(_t6.message, "error");
+            case 3:
+              return _context7.a(2);
+          }
+        }, _callee7, null, [[0, 2]]);
+      }));
+      function onClick() {
+        return _onClick2.apply(this, arguments);
+      }
+      return onClick;
+    }()
+  }, "重新内置成绩数据"))), importArea, editArea);
   refreshExams();
   refreshSync();
 }
-
-// ===== web/js/app.js =====
-const app = document.getElementById("app");
-
+var app = document.getElementById("app");
 function route() {
-  const isTeacher = location.hash.startsWith("#/teacher");
-  document.querySelectorAll(".nav a").forEach((a) => {
+  var isTeacher = location.hash.startsWith("#/teacher");
+  document.querySelectorAll(".nav a").forEach(function (a) {
     a.classList.toggle("active", a.dataset.route === (isTeacher ? "teacher" : "student"));
   });
-  if (isTeacher) renderTeacher(app);
-  else renderStudent(app);
+  if (isTeacher) renderTeacher(app);else renderStudent(app);
 }
-
 window.addEventListener("hashchange", route);
 route();
-  </script>
+</script>
 </body>
 </html>
