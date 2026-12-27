@@ -983,7 +983,7 @@ function detectSubScoreColumns(rawHeader, normalized, rows, headerRow, columns, 
 function detectColumns(header, rows, headerRow, subject, fullScore) {
   var normalized = header.map(normalizeHeaderCell);
   var columns = {};
-  for (var _i11 = 0, _Object$entries = Object.entries(COLUMN_ALIASES); _i11 < _Object$entries.length; _i11++) {
+  for (var _i11 = 0, _Object$entries = objectEntries(COLUMN_ALIASES); _i11 < _Object$entries.length; _i11++) {
     var _Object$entries$_i = _slicedToArray(_Object$entries[_i11], 2),
       key = _Object$entries$_i[0],
       aliases = _Object$entries$_i[1];
@@ -1268,10 +1268,32 @@ function formatSubScores(sub) {
 function buildCsvTemplate() {
   return "\uFEFF\u59D3\u540D,\u5206\u6570,\u540D\u6B21,\u5907\u6CE8\n\u5218\u8BED\u8431,88,1,\n\u5468\u5B50\u6B46,92,2,\n";
 }
+// ES5 环境兼容工具：不依赖 globalThis / Object.entries / Element.prototype.replaceChildren / Node
+var ROOT = typeof globalThis !== "undefined" ? globalThis : typeof window !== "undefined" ? window : typeof self !== "undefined" ? self : this;
+function objectEntries(obj) {
+  var out = [];
+  if (!obj) return out;
+  for (var k in obj) if (Object.prototype.hasOwnProperty.call(obj, k)) out.push([k, obj[k]]);
+  return out;
+}
+function setChildren(node) {
+  while (node.firstChild) node.removeChild(node.firstChild);
+  for (var i = 1; i < arguments.length; i++) {
+    var c = arguments[i];
+    if (c === null || c === undefined || c === false) continue;
+    node.appendChild(c && c.nodeType ? c : document.createTextNode(String(c)));
+  }
+}
+function toArray(list) {
+  var out = [];
+  if (!list) return out;
+  for (var i = 0; i < list.length; i++) out.push(list[i]);
+  return out;
+}
 function el(tag) {
   var props = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : {};
   var node = document.createElement(tag);
-  for (var _i12 = 0, _Object$entries2 = Object.entries(props !== null && props !== void 0 ? props : {}); _i12 < _Object$entries2.length; _i12++) {
+  for (var _i12 = 0, _Object$entries2 = objectEntries(props !== null && props !== void 0 ? props : {}); _i12 < _Object$entries2.length; _i12++) {
     var _Object$entries2$_i = _slicedToArray(_Object$entries2[_i12], 2),
       key = _Object$entries2$_i[0],
       value = _Object$entries2$_i[1];
@@ -1282,7 +1304,7 @@ function el(tag) {
   }
   var _append = function append(child) {
     if (child === null || child === undefined || child === false) return;
-    if (Array.isArray(child)) child.forEach(_append);else if (child instanceof Node) node.appendChild(child);else node.appendChild(document.createTextNode(String(child)));
+    if (Array.isArray(child)) child.forEach(_append);else if (child && child.nodeType) node.appendChild(child);else node.appendChild(document.createTextNode(String(child)));
   };
   for (var _len2 = arguments.length, children = new Array(_len2 > 2 ? _len2 - 2 : 0), _key = 2; _key < _len2; _key++) {
     children[_key - 2] = arguments[_key];
@@ -1592,7 +1614,7 @@ function renderStudent(container) {
   }, "查询成绩")), hint, el("div", {
     className: "actions"
   }, reloadBtn), diag, resultBox);
-  container.replaceChildren(card);
+  setChildren(container, card);
   var manifest = EMBEDDED_DATA ? (_EMBEDDED_DATA$manife = EMBEDDED_DATA.manifest) !== null && _EMBEDDED_DATA$manife !== void 0 ? _EMBEDDED_DATA$manife : {
     exams: []
   } : {
@@ -1613,16 +1635,11 @@ function renderStudent(container) {
     _iterator11.f();
   }
   hint.textContent = EMBEDDED_DATA ? "\u6570\u636E\u5DF2\u968F\u9875\u9762\u4E0B\u8F7D\u5230\u672C\u5730\uFF08\u751F\u6210\u4E8E ".concat(formatTime(EMBEDDED_DATA.generated_at), "\uFF09\uFF0C\u65E0\u9700\u8054\u7F51\u67E5\u8BE2\u6210\u7EE9\u3002") : "当前页面尚未包含成绩数据，请点「重新加载最新版本」或联系老师。";
-  var cap = function cap(name, ok, fallback) {
-    return name + "=" + (ok ? "可用" : "不可用（" + fallback + "）");
-  };
-  var recCount = EMBEDDED_DATA && EMBEDDED_DATA.records ? Object.keys(EMBEDDED_DATA.records).length : 0;
-  diag.textContent = "环境自检：" + [cap("crypto.subtle", !!(globalThis.crypto && globalThis.crypto.subtle), "已内置 SHA-256"), cap("TextDecoder", typeof TextDecoder === "function", "已内置解码器"), cap("String.normalize", typeof String.prototype.normalize === "function", "已兼容"), "安全上下文=" + (globalThis.isSecureContext ? "是" : "否"), "考试 " + (manifest.exams || []).length + " 场 / 学生 " + recCount + " 人"].join(" · ");
   card.querySelector("form").addEventListener("submit", function (ev) {
     ev.preventDefault();
     var examNo = normalizeExamNo(noInput.value);
     var selectedExam = examSelect.value;
-    resultBox.replaceChildren();
+    setChildren(resultBox);
     if (!examNo) {
       resultBox.appendChild(el("div", {
         className: "alert warn"
@@ -1642,7 +1659,7 @@ function renderStudent(container) {
       var digest = sha256Hex(examNo);
       var record = (_EMBEDDED_DATA$record = (_EMBEDDED_DATA$record2 = EMBEDDED_DATA.records) === null || _EMBEDDED_DATA$record2 === void 0 ? void 0 : _EMBEDDED_DATA$record2[digest]) !== null && _EMBEDDED_DATA$record !== void 0 ? _EMBEDDED_DATA$record : null;
       if (!record) {
-        resultBox.replaceChildren(el("div", {
+        setChildren(resultBox, el("div", {
           className: "alert warn"
         }, "未查询到该考号对应的成绩，请核对考号或稍后再试。"));
         return;
@@ -1651,7 +1668,7 @@ function renderStudent(container) {
         return !selectedExam || r.exam_id === selectedExam;
       });
       if (rows.length === 0) {
-        resultBox.replaceChildren(el("div", {
+        setChildren(resultBox, el("div", {
           className: "alert warn"
         }, "该考号在此筛选条件下暂无成绩。"));
         return;
@@ -1761,7 +1778,7 @@ function renderStudent(container) {
           return URL.revokeObjectURL(url);
         }, 1000);
       });
-      _callSpread(resultBox.replaceChildren, resultBox, [el("div", {
+      setChildren(resultBox, el("div", {
         className: "profile"
       }, el("span", {
         className: "badge"
@@ -1775,13 +1792,22 @@ function renderStudent(container) {
         return el("th", {
           text: h
         });
-      }))))), tableBody))].concat(detailBlocks));
+      }))))), tableBody)), detailBlocks);
     } catch (err) {
-      resultBox.replaceChildren(el("div", {
+      setChildren(resultBox, el("div", {
         className: "alert error"
       }, err.message));
     }
   });
+  try {
+    var cap = function cap(name, ok, fallback) {
+      return name + "=" + (ok ? "可用" : "不可用（" + fallback + "）");
+    };
+    var recCount = EMBEDDED_DATA && EMBEDDED_DATA.records ? Object.keys(EMBEDDED_DATA.records).length : 0;
+    diag.textContent = "环境自检：" + [cap("crypto.subtle", typeof crypto !== "undefined" && !!(crypto && crypto.subtle), "已内置 SHA-256"), cap("TextDecoder", typeof TextDecoder === "function", "已内置解码器"), cap("String.normalize", typeof String.prototype.normalize === "function", "已兼容"), "安全上下文=" + (typeof isSecureContext !== "undefined" && isSecureContext ? "是" : "否"), "考试 " + (manifest.exams || []).length + " 场 / 学生 " + recCount + " 人"].join(" · ");
+  } catch (e) {
+    diag.textContent = "环境自检不可用：" + e.message;
+  }
 }
 var api = {
   signIn: signIn,
@@ -1873,7 +1899,7 @@ function renderLogin(container, onLogin) {
       return _ref3.apply(this, arguments);
     };
   }());
-  container.replaceChildren(el("section", {
+  setChildren(container, el("section", {
     className: "card narrow-card"
   }, el("h2", {
     className: "card-title"
@@ -1962,7 +1988,7 @@ function renderWorkspace(container, session) {
     notice.style.display = "block";
   }
   function renderImportPanel(exam) {
-    editArea.replaceChildren();
+    setChildren(editArea);
     var fileInput = el("input", {
       className: "input",
       type: "file",
@@ -1976,7 +2002,7 @@ function renderWorkspace(container, session) {
     var scoreColumn = null;
     function renderPreview() {
       var _state$subColumns$len, _state$subColumns, _state$subColumns$len2, _state$subColumns2;
-      preview.replaceChildren();
+      setChildren(preview);
       if (!state) return;
       var auto = state.columns.score;
       var chosen = scoreColumn !== null && scoreColumn !== void 0 ? scoreColumn : auto;
@@ -2073,7 +2099,7 @@ function renderWorkspace(container, session) {
             parsed = null;
             state = null;
             scoreColumn = null;
-            preview.replaceChildren();
+            setChildren(preview);
             file = (_fileInput$files = fileInput.files) === null || _fileInput$files === void 0 ? void 0 : _fileInput$files[0];
             if (file) {
               _context2.n = 1;
@@ -2098,7 +2124,7 @@ function renderWorkspace(container, session) {
           case 4:
             _context2.p = 4;
             _t2 = _context2.v;
-            preview.replaceChildren(el("div", {
+            setChildren(preview, el("div", {
               className: "alert error"
             }, _t2.message));
           case 5:
@@ -2129,7 +2155,7 @@ function renderWorkspace(container, session) {
           case 3:
             res = _context3.v;
             showNotice("\u6210\u529F\u5BFC\u5165 ".concat(res.imported, " \u6761\u6210\u7EE9").concat(res.skipped ? "\uFF0C\u8DF3\u8FC7 ".concat(res.skipped, " \u884C\uFF08\u59D3\u540D\u4E0D\u5728\u540D\u5355\u5185\uFF09") : "", "\uFF08\u7248\u672C v").concat(res.version, "\uFF09\u3002\u8003\u53F7\u5747\u7531\u540D\u5355\u6309\u59D3\u540D\u5206\u914D\uFF1B\u8003\u8BD5\u5DF2\u56DE\u5230\u8349\u7A3F\u6001\uFF0C\u8BF7\u70B9\u51FB\u300C\u53D1\u5E03\u300D\uFF0C\u6700\u65B0\u6210\u7EE9\u4F1A\u91CD\u65B0\u5185\u7F6E\u8FDB\u9875\u9762\u3002"), "success");
-            importArea.replaceChildren();
+            setChildren(importArea);
             _context3.n = 4;
             return refreshExams();
           case 4:
@@ -2148,7 +2174,7 @@ function renderWorkspace(container, session) {
         }
       }, _callee3, null, [[2, 5, 6, 7]]);
     })));
-    importArea.replaceChildren(el("section", {
+    setChildren(importArea, el("section", {
       className: "card"
     }, el("div", {
       className: "card-head"
@@ -2158,7 +2184,7 @@ function renderWorkspace(container, session) {
       className: "btn ghost",
       type: "button",
       onClick: function onClick() {
-        return importArea.replaceChildren();
+        return setChildren(importArea);
       }
     }, "取消")), el("div", {
       className: "actions"
@@ -2181,7 +2207,7 @@ function renderWorkspace(container, session) {
     });
   }
   function renderEditPanel(exam) {
-    importArea.replaceChildren();
+    setChildren(importArea);
     var eName = el("input", {
       className: "input",
       value: exam.exam_name
@@ -2254,7 +2280,7 @@ function renderWorkspace(container, session) {
               });
             case 2:
               showNotice("\u5DF2\u66F4\u65B0\u8003\u8BD5\u4FE1\u606F".concat(exam.publish_status === "published" ? "，已发布考试的成绩会自动重新内置" : "", "\u3002"), "success");
-              editArea.replaceChildren();
+              setChildren(editArea);
               _context4.n = 3;
               return refreshExams();
             case 3:
@@ -2273,7 +2299,7 @@ function renderWorkspace(container, session) {
         return _ref6.apply(this, arguments);
       };
     }());
-    editArea.replaceChildren(el("section", {
+    setChildren(editArea, el("section", {
       className: "card"
     }, el("div", {
       className: "card-head"
@@ -2283,7 +2309,7 @@ function renderWorkspace(container, session) {
       className: "btn ghost",
       type: "button",
       onClick: function onClick() {
-        return editArea.replaceChildren();
+        return setChildren(editArea);
       }
     }, "取消")), form));
     editArea.scrollIntoView({
@@ -2300,7 +2326,7 @@ function renderWorkspace(container, session) {
       return _regenerator().w(function (_context10) {
         while (1) switch (_context10.p = _context10.n) {
           case 0:
-            examList.replaceChildren(el("div", {
+            setChildren(examList, el("div", {
               className: "alert info"
             }, "正在加载考试列表…"));
             _context10.p = 1;
@@ -2308,7 +2334,7 @@ function renderWorkspace(container, session) {
             return api.listExams();
           case 2:
             exams = _context10.v;
-            examList.replaceChildren();
+            setChildren(examList);
             if (!(exams.length === 0)) {
               _context10.n = 3;
               break;
@@ -2361,8 +2387,8 @@ function renderWorkspace(container, session) {
                                 return api.deleteExam(exam.id);
                               case 2:
                                 showNotice("\u5DF2\u5220\u9664\u300C".concat(exam.exam_name, "\u300D\u53CA\u5176\u6210\u7EE9\uFF0C\u6210\u7EE9\u6570\u636E\u4F1A\u81EA\u52A8\u91CD\u65B0\u5185\u7F6E\u3002"), "info");
-                                editArea.replaceChildren();
-                                importArea.replaceChildren();
+                                setChildren(editArea);
+                                setChildren(importArea);
                                 _context8.n = 3;
                                 return refreshExams();
                               case 3:
@@ -2535,7 +2561,7 @@ function renderWorkspace(container, session) {
               success: "同步成功",
               failed: "同步失败"
             };
-            syncBox.replaceChildren(el("p", {}, "\u72B6\u6001\uFF1A".concat(map[job.status] || job.status, " \xB7 \u66F4\u65B0\u4E8E ").concat(formatTime(job.updated_at))), job.commit_sha ? el("p", {
+            setChildren(syncBox, el("p", {}, "\u72B6\u6001\uFF1A".concat(map[job.status] || job.status, " \xB7 \u66F4\u65B0\u4E8E ").concat(formatTime(job.updated_at))), job.commit_sha ? el("p", {
               className: "muted"
             }, "\u6700\u8FD1\u63D0\u4EA4\uFF1A".concat(job.commit_sha.slice(0, 8))) : null, job.last_error ? el("p", {
               className: "alert error"
@@ -2598,7 +2624,7 @@ function renderWorkspace(container, session) {
       return _ref7.apply(this, arguments);
     };
   }());
-  container.replaceChildren(el("section", {
+  setChildren(container, el("section", {
     className: "card"
   }, el("div", {
     className: "card-head"
@@ -2680,11 +2706,18 @@ function renderWorkspace(container, session) {
 }
 var app = document.getElementById("app");
 function route() {
-  var isTeacher = location.hash.indexOf("#/teacher") === 0;
-  document.querySelectorAll(".nav a").forEach(function (a) {
-    a.classList.toggle("active", a.dataset.route === (isTeacher ? "teacher" : "student"));
-  });
-  if (isTeacher) renderTeacher(app);else renderStudent(app);
+  try {
+    var isTeacher = location.hash.indexOf("#/teacher") === 0;
+    toArray(document.querySelectorAll(".nav a")).forEach(function (a) {
+      var routeName = a.getAttribute && a.getAttribute("data-route");
+      if (a.classList && typeof a.classList.toggle === "function") a.classList.toggle("active", routeName === (isTeacher ? "teacher" : "student"));
+    });
+    if (isTeacher) renderTeacher(app);else renderStudent(app);
+  } catch (err) {
+    if (app) setChildren(app, el("div", {
+      className: "alert error"
+    }, "页面运行异常：" + (err && err.message ? err.message : String(err))));
+  }
 }
 window.addEventListener("hashchange", route);
 route();
