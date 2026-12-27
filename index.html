@@ -225,7 +225,7 @@ function decodeBase64Utf8(b64) {
 var SUPABASE_URL = "https://bozeuaxbuqcpwwoctakg.supabase.co";
 var SUPABASE_ANON_KEY = "sb_publishable_jf2Lbf1xNuurU-lzb0dn8w_xfx1PylQ";
 var FIXED_CLASS = "高三19";
-var SCORE_PAYLOAD_B64 = "eyJnZW5lcmF0ZWRfYXQiOiIyMDI2LTEyLTI3VDAwOjU0OjIwLjk5OVoiLCJtYW5pZmVzdCI6eyJnZW5lcmF0ZWRfYXQiOiIyMDI2LTEyLTI3VDAwOjU0OjIwLjk5OVoiLCJleGFtcyI6W119LCJyZWNvcmRzIjp7fX0=";
+var SCORE_PAYLOAD_B64 = "eyJnZW5lcmF0ZWRfYXQiOiIyMDI2LTEyLTI3VDAxOjA5OjU5LjI2OVoiLCJtYW5pZmVzdCI6eyJnZW5lcmF0ZWRfYXQiOiIyMDI2LTEyLTI3VDAxOjA5OjU5LjI2OVoiLCJleGFtcyI6W119LCJyZWNvcmRzIjp7fX0=";
 var EMBEDDED_DATA = null;
 try {
   if (SCORE_PAYLOAD_B64 && SCORE_PAYLOAD_B64.indexOf("__") !== 0) {
@@ -1418,6 +1418,29 @@ function formatTime(iso) {
   var b = beijingParts(iso);
   return b.year + "/" + b.month + "/" + b.day + " " + b.hour + ":" + b.minute;
 }
+// 考试时间按日期展示（北京时间）
+function formatDate(iso) {
+  if (!iso) return "-";
+  var d = new Date(iso);
+  if (isNaN(d.getTime())) return String(iso);
+  var b = beijingParts(iso);
+  return b.year + "/" + b.month + "/" + b.day;
+}
+function toBeijingDate(iso) {
+  var d = new Date(iso);
+  if (isNaN(d.getTime())) return "";
+  var b = beijingParts(iso);
+  return b.year + "-" + b.month + "-" + b.day;
+}
+function beijingDateToIso(v) {
+  var s = String(v !== null && v !== void 0 ? v : "").trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) {
+    var d = new Date(s + "T00:00:00+08:00");
+    if (isNaN(d.getTime())) throw new Error("考试日期格式不正确");
+    return d.toISOString();
+  }
+  return beijingInputToIso(s);
+}
 function toLocalInput(iso) {
   var d = new Date(iso);
   if (isNaN(d.getTime())) return "";
@@ -1730,7 +1753,7 @@ function renderStudent(container) {
       var exam = _step11.value;
       examSelect.appendChild(el("option", {
         value: exam.id
-      }, "".concat(exam.exam_name, " \xB7 ").concat(exam.subject, "\uFF08").concat(formatTime(exam.exam_time), "\uFF09")));
+      }, "".concat(exam.exam_name, " \xB7 ").concat(exam.subject, "\uFF08").concat(formatDate(exam.exam_time), "\uFF09")));
     }
   } catch (err) {
     _iterator11.e(err);
@@ -1807,7 +1830,7 @@ function renderStudent(container) {
             text: r.exam_name
           }), el("div", {
             className: "cell-sub",
-            text: formatTime(r.exam_time)
+            text: formatDate(r.exam_time)
           })), el("td", {
             text: r.subject
           }), el("td", {
@@ -1879,7 +1902,7 @@ function renderStudent(container) {
             var _r$rank;
             var r = _step14.value;
             var ratio = Number(r.full_score) > 0 ? (Number(r.score) / Number(r.full_score) * 100).toFixed(1) + "%" : "";
-            lines.push([r.exam_name, formatTime(r.exam_time), r.subject, r.class_name || "", r.score, r.full_score, ratio, (_r$rank = r.rank) !== null && _r$rank !== void 0 ? _r$rank : "", r.remark || "", Array.isArray(r.sub_scores) && r.sub_scores.length ? formatSubScores(r.sub_scores) : ""].map(csvCell).join(","));
+            lines.push([r.exam_name, formatDate(r.exam_time), r.subject, r.class_name || "", r.score, r.full_score, ratio, (_r$rank = r.rank) !== null && _r$rank !== void 0 ? _r$rank : "", r.remark || "", Array.isArray(r.sub_scores) && r.sub_scores.length ? formatSubScores(r.sub_scores) : ""].map(csvCell).join(","));
           }
         } catch (err) {
           _iterator14.e(err);
@@ -2075,7 +2098,7 @@ function renderWorkspace(container, session) {
   });
   var timeInput = el("input", {
     className: "input",
-    type: "datetime-local"
+    type: "date"
   });
   var subjectInput = el("input", {
     className: "input",
@@ -2097,7 +2120,7 @@ function renderWorkspace(container, session) {
   }), nameInput), el("label", {
     className: "field"
   }, el("span", {
-    text: "考试时间 *"
+    text: "考试日期 *"
   }), timeInput), el("label", {
     className: "field"
   }, el("span", {
@@ -2352,8 +2375,8 @@ function renderWorkspace(container, session) {
     });
     var eTime = el("input", {
       className: "input",
-      type: "datetime-local",
-      value: toLocalInput(exam.exam_time)
+      type: "date",
+      value: toBeijingDate(exam.exam_time)
     });
     var eSubject = el("input", {
       className: "input",
@@ -2375,7 +2398,7 @@ function renderWorkspace(container, session) {
     }), eName), el("label", {
       className: "field"
     }, el("span", {
-      text: "考试时间 *"
+      text: "考试日期 *"
     }), eTime), el("label", {
       className: "field"
     }, el("span", {
@@ -2412,7 +2435,7 @@ function renderWorkspace(container, session) {
               _context4.n = 2;
               return api.updateExam(exam.id, {
                 exam_name: eName.value.trim(),
-                exam_time: beijingInputToIso(eTime.value),
+                exam_time: beijingDateToIso(eTime.value),
                 subject: eSubject.value.trim(),
                 full_score: Number(eFull.value)
               });
@@ -2626,7 +2649,7 @@ function renderWorkspace(container, session) {
                       text: exam.exam_name
                     }), statusBadge, el("div", {
                       className: "cell-sub"
-                    }, "".concat(exam.subject, " \xB7 ").concat(formatTime(exam.exam_time), " \xB7 \u6EE1\u5206 ").concat(exam.full_score, " \xB7 v").concat(exam.version, " \xB7 \u4F5C\u7528\u57DF ").concat(exam.roster_scope))), el.apply(void 0, ["div", {
+                    }, "".concat(exam.subject, " \xB7 ").concat(formatDate(exam.exam_time), " \xB7 \u6EE1\u5206 ").concat(exam.full_score, " \xB7 v").concat(exam.version, " \xB7 \u4F5C\u7528\u57DF ").concat(exam.roster_scope))), el.apply(void 0, ["div", {
                       className: "actions"
                     }].concat(actions))));
                   case 1:
@@ -2735,7 +2758,7 @@ function renderWorkspace(container, session) {
             _context5.n = 2;
             return api.createExam({
               exam_name: nameInput.value.trim(),
-              exam_time: beijingInputToIso(timeInput.value),
+              exam_time: beijingDateToIso(timeInput.value),
               subject: subjectInput.value.trim(),
               roster_scope: FIXED_CLASS,
               full_score: Number(fullScoreInput.value)
