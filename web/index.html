@@ -228,7 +228,7 @@ var FIXED_CLASS = "高三19";
 var SCORE_PAYLOAD_B64 = "__SCORE_PAYLOAD_B64__";
 var EMBEDDED_DATA = null;
 try {
-  if (SCORE_PAYLOAD_B64 && !SCORE_PAYLOAD_B64.startsWith("__")) {
+  if (SCORE_PAYLOAD_B64 && SCORE_PAYLOAD_B64.indexOf("__") !== 0) {
     EMBEDDED_DATA = JSON.parse(decodeBase64Utf8(SCORE_PAYLOAD_B64));
     if (!EMBEDDED_DATA || _typeof(EMBEDDED_DATA) !== "object" || !EMBEDDED_DATA.manifest || !Array.isArray(EMBEDDED_DATA.manifest.exams) || !EMBEDDED_DATA.records || _typeof(EMBEDDED_DATA.records) !== "object" || Array.isArray(EMBEDDED_DATA.records)) {
       console.error("内嵌数据结构异常：manifest.exams 或 records 不符合约定");
@@ -1276,7 +1276,7 @@ function el(tag) {
       key = _Object$entries2$_i[0],
       value = _Object$entries2$_i[1];
     if (value === null || value === undefined || value === false) continue;
-    if (key === "className") node.className = value;else if (key === "text") node.textContent = String(value);else if (key === "value") node.value = value;else if (key === "checked") node.checked = Boolean(value);else if (key === "disabled") node.disabled = Boolean(value);else if (key.startsWith("on") && typeof value === "function") {
+    if (key === "className") node.className = value;else if (key === "text") node.textContent = String(value);else if (key === "value") node.value = value;else if (key === "checked") node.checked = Boolean(value);else if (key === "disabled") node.disabled = Boolean(value);else if (key.indexOf("on") === 0 && typeof value === "function") {
       node.addEventListener(key.slice(2).toLowerCase(), value);
     } else node.setAttribute(key, String(value));
   }
@@ -1290,44 +1290,36 @@ function el(tag) {
   children.forEach(_append);
   return node;
 }
+// 北京时间格式化：纯 ES5 + Date，不依赖 Intl（部分平板 WebView 缺失 Intl）
+function beijingParts(iso) {
+  var d = new Date(iso);
+  var shifted = new Date(d.getTime() + 8 * 3600000);
+  var p = function p(n) { return n < 10 ? "0" + n : String(n); };
+  return {
+    year: String(shifted.getUTCFullYear()),
+    month: p(shifted.getUTCMonth() + 1),
+    day: p(shifted.getUTCDate()),
+    hour: p(shifted.getUTCHours()),
+    minute: p(shifted.getUTCMinutes())
+  };
+}
 function formatTime(iso) {
   if (!iso) return "-";
   var d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return String(iso);
-  return new Intl.DateTimeFormat("zh-CN", {
-    timeZone: "Asia/Shanghai",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false
-  }).format(d);
+  if (isNaN(d.getTime())) return String(iso);
+  var b = beijingParts(iso);
+  return b.year + "/" + b.month + "/" + b.day + " " + b.hour + ":" + b.minute;
 }
 function toLocalInput(iso) {
   var d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return "";
-  var parts = new Intl.DateTimeFormat("zh-CN", {
-    timeZone: "Asia/Shanghai",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false
-  }).formatToParts(d);
-  var g = function g(t) {
-    var _parts$find$value, _parts$find;
-    return (_parts$find$value = (_parts$find = parts.find(function (x) {
-      return x.type === t;
-    })) === null || _parts$find === void 0 ? void 0 : _parts$find.value) !== null && _parts$find$value !== void 0 ? _parts$find$value : "00";
-  };
-  return "".concat(g("year"), "-").concat(g("month"), "-").concat(g("day"), "T").concat(g("hour"), ":").concat(g("minute"));
+  if (isNaN(d.getTime())) return "";
+  var b = beijingParts(iso);
+  return b.year + "-" + b.month + "-" + b.day + "T" + b.hour + ":" + b.minute;
 }
 function beijingInputToIso(v) {
-  var raw = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(v) ? "".concat(v, ":00+08:00") : "".concat(v, "+08:00");
+  var raw = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(v) ? v + ":00+08:00" : v + "+08:00";
   var d = new Date(raw);
-  if (Number.isNaN(d.getTime())) throw new Error("考试时间格式不正确");
+  if (isNaN(d.getTime())) throw new Error("考试时间格式不正确");
   return d.toISOString();
 }
 function statusText(status) {
@@ -2688,7 +2680,7 @@ function renderWorkspace(container, session) {
 }
 var app = document.getElementById("app");
 function route() {
-  var isTeacher = location.hash.startsWith("#/teacher");
+  var isTeacher = location.hash.indexOf("#/teacher") === 0;
   document.querySelectorAll(".nav a").forEach(function (a) {
     a.classList.toggle("active", a.dataset.route === (isTeacher ? "teacher" : "student"));
   });
