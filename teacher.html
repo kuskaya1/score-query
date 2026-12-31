@@ -49,6 +49,15 @@ body {
   cursor: pointer; font-family: inherit;
 }
 .topbar .nav a:hover, .topbar .nav button:hover { background: rgba(255, 255, 255, 0.22); }
+.topbar .ver { font-size: 12px; color: rgba(255, 255, 255, 0.8); align-self: center; white-space: nowrap; }
+.changelog-panel {
+  position: fixed; top: 70px; right: 16px; z-index: 50; max-width: 430px; width: calc(100% - 32px);
+  max-height: 70vh; overflow: auto; background: var(--card); border: 1px solid var(--border);
+  border-radius: var(--radius); box-shadow: 0 10px 30px rgba(15, 23, 42, 0.18); padding: 14px 16px; display: none;
+}
+.changelog-panel .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.changelog-panel .changelog-ver { font-weight: 600; margin-top: 10px; font-size: 14px; }
+.changelog-panel .changelog-item { color: var(--muted); font-size: 13px; margin-top: 2px; }
 .container { padding-top: 26px; padding-bottom: 48px; min-height: calc(100vh - 140px); }
 
 .card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 24px; margin-bottom: 20px; box-shadow: var(--shadow); }
@@ -146,6 +155,41 @@ const SUBJECT_BY_EMAIL = {
 };
 // 数学教师发布时可选择「数学」或「全科」，其余科目教师固定本科目
 const MATH_SUBJECTS = ["数学", "全科"];
+
+// ================= 版本号与更新内容 =================
+// APP_VERSION 随每次发布手动更新；APP_BUILD_AT 由 sync-scores 同步时注入
+const APP_VERSION = "1.4.0";
+const APP_BUILD_AT = "__BUILD_AT__";
+const CHANGELOG = [
+  { v: "1.4.0", date: "2026/12/31", items: ["支持旧版 .xls（Excel 97-2003）成绩单直接导入", "登录改用科目名：输入「数学」等即可，无需邮箱", "页面新增版本号与更新内容展示"] },
+  { v: "1.3.0", date: "2026/12/30", items: ["教师端与学生端拆分为两个独立页面", "建立语 / 数 / 英 / 物 / 化 / 地六个科目教师账号，各科教师只能管理本科目考试", "发布考试自动取当天日期，去掉科目选择（数学可选数学 / 全科）"] },
+  { v: "1.2.0", date: "2026/12/29", items: ["学生端全面兼容平板旧 WebView（纯 ES5）", "按姓名导入成绩，自动分配考号"] },
+  { v: "1.1.0", date: "2026/12/28", items: ["成绩单支持小题分明细", "考试时间只精确到日期"] },
+  { v: "1.0.0", date: "2026/12/26", items: ["上线考号查分，成绩随页面内置可离线查询", "支持导出成绩单 CSV"] },
+];
+function buildVersionSuffix() {
+  return APP_BUILD_AT && !APP_BUILD_AT.startsWith("__") ? ` · 构建于 ${formatTime(APP_BUILD_AT)}` : "";
+}
+function toggleChangelog() {
+  let panel = document.getElementById("changelog-panel");
+  if (panel && panel.style.display !== "none") {
+    panel.style.display = "none";
+    return;
+  }
+  if (!panel) {
+    panel = h("div", { id: "changelog-panel", class: "changelog-panel" });
+    document.body.appendChild(panel);
+  }
+  panel.replaceChildren(
+    h("div", { class: "panel-head" },
+      h("strong", { text: `更新内容（v${APP_VERSION}${buildVersionSuffix()}）` }),
+      h("button", { type: "button", class: "btn ghost", onclick: () => (panel.style.display = "none"), text: "关闭" })),
+    ...CHANGELOG.map((c) => h("div", {},
+      h("div", { class: "changelog-ver", text: `v${c.v}（${c.date}）` }),
+      ...c.items.map((t) => h("div", { class: "changelog-item", text: `· ${t}` }))))
+  );
+  panel.style.display = "block";
+}
 
 // 伪邮箱登录：教师只需输入科目名（或拼音前缀），前端自动补全为完整邮箱
 const TEACHER_EMAIL_DOMAIN = "@score-query.local";
@@ -1251,6 +1295,8 @@ const topnav = document.getElementById("topnav");
 function renderTopnav(loggedIn) {
   topnav.innerHTML = "";
   topnav.appendChild(h("a", { href: "./", text: "学生查分入口" }));
+  topnav.appendChild(h("span", { class: "ver", text: `v${APP_VERSION}` }));
+  topnav.appendChild(h("button", { type: "button", onclick: toggleChangelog, text: "更新内容" }));
   if (loggedIn) topnav.appendChild(h("button", { type: "button", onclick: doSignOut, text: "退出登录" }));
 }
 
