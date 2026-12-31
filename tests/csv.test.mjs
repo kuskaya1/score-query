@@ -670,3 +670,191 @@ test("迁移包含科目列、六个科目账号与科目约束", () => {
   assert.ok(migrationSql.includes("trg_scores_subject"));
   assert.ok(migrationSql.includes("trg_exams_subject"));
 });
+
+// ================= 伪邮箱登录（科目名即用户名） =================
+
+test("伪邮箱登录：科目名 / 拼音前缀自动补全为完整教师邮箱", () => {
+  const t = teacherSandbox.api;
+  assert.equal(t.normalizeTeacherEmail("数学"), "shuxue@score-query.local");
+  assert.equal(t.normalizeTeacherEmail("语文"), "yuwen@score-query.local");
+  assert.equal(t.normalizeTeacherEmail("英语"), "yingyu@score-query.local");
+  assert.equal(t.normalizeTeacherEmail("物理"), "wuli@score-query.local");
+  assert.equal(t.normalizeTeacherEmail("化学"), "huaxue@score-query.local");
+  assert.equal(t.normalizeTeacherEmail("地理"), "dili@score-query.local");
+  assert.equal(t.normalizeTeacherEmail(" 数学 "), "shuxue@score-query.local"); // 前后空格
+  assert.equal(t.normalizeTeacherEmail("shuxue"), "shuxue@score-query.local"); // 拼音前缀
+  assert.equal(t.normalizeTeacherEmail("SHUXUE"), "shuxue@score-query.local"); // 大小写
+  assert.equal(t.normalizeTeacherEmail("teacher"), "teacher@score-query.local"); // 旧账号
+  assert.equal(t.normalizeTeacherEmail("a@b.com"), "a@b.com"); // 完整邮箱原样
+  assert.equal(t.normalizeTeacherEmail(""), "");
+  assert.equal(t.normalizeTeacherEmail("数 学"), "数 学"); // 非法输入交给服务端报错
+  assert.equal(Object.keys(t.EMAIL_BY_SUBJECT).length, 6);
+  // 登录界面提示科目名登录
+  assert.ok(teacherHtml.includes("科目 / 用户名"), "登录框应为「科目 / 用户名」");
+  assert.ok(teacherHtml.includes("直接输入科目名登录"), "登录页应提示可直接输入科目名");
+  assert.ok(!teacherHtml.includes('placeholder: "教师邮箱"'), "登录框不再要求填邮箱");
+});
+
+// ================= 旧版 .xls（OLE2 + BIFF8）解析 =================
+
+// —— 最小 BIFF8 工作簿流生成器 ——
+function xlsU16a(v) { return [v & 255, (v >> 8) & 255]; }
+function xlsU32a(v) { return [v & 255, (v >> 8) & 255, (v >>> 16) & 255, (v >>> 24) & 255]; }
+function xlsRecA(id, data) {
+  return new Uint8Array([...xlsU16a(id), ...xlsU16a(data.length), ...data]);
+}
+function xlsStrBytes(s) { // BIFF8 Unicode 字符串：cch u16 + flags 0x01（fHighByte=16 位）+ UTF-16LE
+  const out = [...xlsU16a(s.length), 0x01];
+  for (const ch of s) out.push(...xlsU16a(ch.charCodeAt(0)));
+  return out;
+}
+function xlsDoubleBytes(n) {
+  const b = new Uint8Array(8);
+  new DataView(b.buffer).setFloat64(0, n, true);
+  return [...b];
+}
+function buildXlsBuffer() {
+  const strings = ["姓名", "分数", "客观题", "主观题", "1", "2", "刘语萱", "王小明", "欧阳娜娜"];
+  const sid = (s) => strings.indexOf(s);
+  const rkInt100 = (n) => xlsU32a(((n * 100) << 2) | 3); // 整数 + ÷100 模式
+  const rkInt = (n) => xlsU32a((n << 2) | 2);            // 纯整数模式（fInt = 位 1）
+  const rkDouble = (n) => { // IEEE 双精度：低 32 位为 0，RK 存高 32 位
+    const b = new Uint8Array(8);
+    new DataView(b.buffer).setFloat64(0, n, true);
+    return xlsU32a(new DataView(b.buffer).getUint32(4, true));
+  };
+  const labelSst = (row, col, s) => xlsRecA(0x00FD, [...xlsU16a(row), ...xlsU16a(col), ...xlsU16a(0), ...xlsU32a(sid(s))]);
+  const number = (row, col, n) => xlsRecA(0x0203, [...xlsU16a(row), ...xlsU16a(col), ...xlsU16a(0), ...xlsDoubleBytes(n)]);
+  const rk = (row, col, bytes) => xlsRecA(0x027E, [...xlsU16a(row), ...xlsU16a(col), ...xlsU16a(0), ...bytes]);
+  const mulrk = (row, colFirst, rks) => {
+    const data = [...xlsU16a(row), ...xlsU16a(colFirst)];
+    for (const bytes of rks) data.push(...xlsU16a(0), ...bytes);
+    data.push(...xlsU16a(colFirst + rks.length - 1)); // colLast
+    return xlsRecA(0x00BD, data);
+  };
+  const formulaNum = (row, col, n) => xlsRecA(0x0006, [...xlsU16a(row), ...xlsU16a(col), ...xlsU16a(0), ...xlsDoubleBytes(n)]);
+  const bof = (dt) => xlsRecA(0x0809, [...xlsU16a(0x0600), ...xlsU16a(dt), ...xlsU16a(0x09DB), ...xlsU16a(0x07C1), ...xlsU32a(0), ...xlsU32a(0)]);
+  const eof = () => xlsRecA(0x000A, []);
+
+  // globals：BOF + BOUNDSHEET(占位，稍后回填 lbPlyPos) + SST + EOF
+  const sstData = [...xlsU32a(strings.length), ...xlsU32a(strings.length)];
+  for (const s of strings) sstData.push(...xlsStrBytes(s));
+  const sstRec = xlsRecA(0x00FC, sstData);
+  const sheetName = "成绩";
+  const boundsheet = xlsRecA(0x0085,
+    [...xlsU32a(0), ...xlsU16a(0), sheetName.length, 0x01, ...[...sheetName].flatMap((c) => xlsU16a(c.charCodeAt(0)))]);
+  const globalsBytes = [bof(0x0005), boundsheet, sstRec, eof()];
+  const lbPlyPos = globalsBytes.reduce((n, r) => n + r.length, 0);
+  // 回填 lbPlyPos
+  const fixed = [...globalsBytes[0].slice(0, 0)];
+  globalsBytes[1].set([...xlsU32a(lbPlyPos)], 4);
+
+  // 工作表：BOF + 表头(LABELSST) + RK/NUMBER/FORMULA/MULRK 数据行 + EOF
+  const sheetBytes = [
+    bof(0x0010),
+    labelSst(0, 0, "姓名"), labelSst(0, 1, "分数"), labelSst(0, 2, "客观题"), labelSst(0, 3, "主观题"),
+    labelSst(1, 0, "刘语萱"), rk(1, 1, rkInt100(78)), number(1, 2, 25), number(1, 3, 53),
+    labelSst(2, 0, "王小明"), rk(2, 1, rkInt(88)), formulaNum(2, 2, 20.5), rk(2, 3, rkDouble(6.5)),
+    labelSst(3, 0, "欧阳娜娜"), mulrk(3, 1, [rkInt100(77), rkInt100(82)]), number(3, 3, 45),
+    eof(),
+  ];
+  const stream = [...globalsBytes, ...sheetBytes].flatMap((r) => [...r]);
+  // OLE2 只有 ≥ 4096 字节的流走普通扇区；补零填充（记录流在最后一个 EOF 后即停止解析）
+  while (stream.length < 4608) stream.push(0);
+  const streamBytes = Uint8Array.from(stream);
+
+  // —— 最小 OLE2 复合文档封装（仅 Root Entry + Workbook 流，全走普通扇区） ——
+  const SSZ = 512;
+  const streamSectors = Math.ceil(streamBytes.length / SSZ);
+  const dirSectors = 1;
+  const fatSectors = 1;
+  const totalSectors = fatSectors + dirSectors + streamSectors;
+  assert.ok(totalSectors <= 128 && streamBytes.length >= 4096, "测试用 xls 应满足单 FAT 扇区 + 普通流布局");
+  const file = new Uint8Array(512 + totalSectors * SSZ);
+  const dv = new DataView(file.buffer);
+  dv.setUint32(0, 0xe011cfd0, true); dv.setUint32(4, 0xe11ab1a1, true);
+  dv.setUint16(26, 3, true); dv.setUint16(28, 0xfffe, true);
+  dv.setUint16(30, 9, true); dv.setUint16(32, 6, true);
+  dv.setUint32(44, fatSectors, true);
+  dv.setUint32(48, fatSectors, true); // directory 起始扇区
+  dv.setUint32(56, 4096, true);
+  dv.setUint32(60, 0xfffffffe, true); // 无 mini FAT
+  dv.setUint32(68, 0xfffffffe, true); // 无扩展 DIFAT
+  dv.setUint32(76, 0, true); // DIFAT[0] = FAT 扇区 0
+  for (let i = 1; i < 109; i++) dv.setUint32(76 + i * 4, 0xffffffff, true);
+  const dirStart = fatSectors;
+  const streamStart = fatSectors + dirSectors;
+  for (let i = 0; i < totalSectors; i++) dv.setUint32(512 + i * 4, 0xffffffff, true); // FREESECT
+  dv.setUint32(512 + 0 * 4, 0xfffffffd, true); // FAT 扇区自身
+  dv.setUint32(512 + dirStart * 4, 0xfffffffe, true); // 目录链结束
+  for (let i = 0; i < streamSectors; i++) {
+    dv.setUint32(512 + (streamStart + i) * 4, i === streamSectors - 1 ? 0xfffffffe : streamStart + i + 1, true);
+  }
+  // 目录：Root Entry(child=1) + Workbook(start=streamStart)
+  function dirEntry(index, name, type, start, size) {
+    const o = 512 + (dirStart * SSZ) + index * 128;
+    for (let i = 0; i < name.length; i++) {
+      file[o + i * 2] = name.charCodeAt(i) & 255;
+      file[o + i * 2 + 1] = name.charCodeAt(i) >> 8;
+    }
+    dv.setUint16(o + 64, name.length * 2 + 2, true);
+    file[o + 66] = type;
+    file[o + 67] = 1; // color = black
+    dv.setUint32(o + 68, 0xffffffff, true);
+    dv.setUint32(o + 72, 0xffffffff, true);
+    dv.setUint32(o + 76, index === 0 ? 1 : 0xffffffff, true);
+    dv.setUint32(o + 116, start, true);
+    dv.setUint32(o + 120, size, true);
+  }
+  dirEntry(0, "Root Entry", 5, 0xfffffffe, 0);
+  dirEntry(1, "Workbook", 2, streamStart, streamBytes.length);
+  file.set(streamBytes, 512 + streamStart * SSZ);
+  return file.buffer;
+}
+
+test(".xls（BIFF8）解析：RK 三种编码 / MULRK / 公式缓存值 / SST 中文", () => {
+  const xlsBuf = buildXlsBuffer();
+  const sheets = api.parseXlsSheets(xlsBuf);
+  assert.equal(sheets.length, 1);
+  assert.equal(sheets[0].name, "成绩");
+  const rows = sheets[0].rows;
+  assert.deepEqual(Array.from(rows[0]), ["姓名", "分数", "客观题", "主观题"]);
+  assert.equal(rows[1][0], "刘语萱");
+  assert.equal(rows[1][1], "78");  // RK 整数÷100
+  assert.equal(rows[2][1], "88");  // RK 纯整数
+  assert.equal(rows[2][2], "20.5"); // FORMULA 缓存数值
+  assert.equal(rows[2][3], "6.5"); // RK IEEE 双精度
+  assert.equal(rows[3][0], "欧阳娜娜");
+  assert.equal(rows[3][1], "77"); // MULRK 第一列
+  assert.equal(rows[3][2], "82"); // MULRK 第二列
+  assert.equal(rows[3][3], "45");
+
+  const state = api.readImportFileSync ? null : null; // 占位避免误用
+  assert.ok(true);
+});
+
+test(".xls 走完整导入链路：readImportFile 按文件头嗅探并自动识别列", async () => {
+  const xlsBuf = buildXlsBuffer();
+  const state = await api.readImportFile(
+    { name: "期中成绩.xls", arrayBuffer: async () => xlsBuf },
+    { subject: "分数", fullScore: 100 });
+  assert.equal(state.sheetName, "成绩");
+  assert.equal(state.headerRow, 0);
+  assert.equal(state.columns.name, 0);
+  assert.equal(state.columns.score, 1);
+  assert.ok(state.subColumns.some((c) => c.label === "客观题"), "客观题列应识别为小题分");
+
+  const r = api.rowsToImportData(state, 100);
+  assert.equal(r.errors.length, 0);
+  assert.equal(r.data.length, 3);
+  assert.equal(r.data[0].name, "刘语萱");
+  assert.equal(r.data[0].score, 78);
+  assert.equal(r.data[0].exam_no, "");
+  assert.ok(r.data[0].sub_scores.some((s) => s.label === "客观题" && s.score === 25));
+  assert.ok(r.data[0].sub_scores.some((s) => s.label === "主观题" && s.score === 53));
+  assert.equal(r.data[2].name, "欧阳娜娜");
+  assert.equal(r.data[2].score, 77);
+  // 文件选择框与提示文案
+  assert.ok(teacherHtml.includes('.csv,.txt,.xlsx,.xls'), "文件选择框应接受 .xls");
+  assert.ok(teacherHtml.includes(".xls（Excel 97-2003）可直接导入"), "提示文案应说明 .xls 可直接导入");
+});
