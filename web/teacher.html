@@ -147,6 +147,26 @@ const SUBJECT_BY_EMAIL = {
 // 数学教师发布时可选择「数学」或「全科」，其余科目教师固定本科目
 const MATH_SUBJECTS = ["数学", "全科"];
 
+// 伪邮箱登录：教师只需输入科目名（或拼音前缀），前端自动补全为完整邮箱
+const TEACHER_EMAIL_DOMAIN = "@score-query.local";
+const EMAIL_BY_SUBJECT = {
+  语文: "yuwen@score-query.local",
+  数学: "shuxue@score-query.local",
+  英语: "yingyu@score-query.local",
+  物理: "wuli@score-query.local",
+  化学: "huaxue@score-query.local",
+  地理: "dili@score-query.local",
+};
+function normalizeTeacherEmail(input) {
+  let v = nfkc(String(input ?? "")).trim();
+  if (!v) return "";
+  if (v.includes("@")) return v;
+  const mapped = EMAIL_BY_SUBJECT[v];
+  if (mapped) return mapped;
+  if (/^[a-z0-9._-]+$/i.test(v)) return v.toLowerCase() + TEACHER_EMAIL_DOMAIN;
+  return v; // 交给 Supabase 返回明确错误
+}
+
 // ================= 会话 =================
 function getSession() {
   try {
@@ -195,7 +215,8 @@ async function req(path, { method = "GET", body, auth = true } = {}) {
   return data;
 }
 
-async function signIn(email, password) {
+async function signIn(rawEmail, password) {
+  const email = normalizeTeacherEmail(rawEmail);
   const res = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=password`, {
     method: "POST",
     headers: { apikey: SUPABASE_ANON_KEY, "Content-Type": "application/json" },
@@ -625,6 +646,338 @@ async function parseXlsx(buffer) {
   return (await parseXlsxSheets(buffer))[0].rows;
 }
 
+// ================= 旧版 .xls（OLE2 复合文档 + BIFF8）解析 =================
+function b16(d, o) { return d[o] | (d[o + 1] << 8); }
+function b32(d, o) { return (d[o] | (d[o + 1] << 8) | (d[o + 2] << 16) | (d[o + 3] << 24)) >>> 0; }
+function bI32(d, o) { return (d[o] | (d[o + 1] << 8) | (d[o + 2] << 16) | (d[o + 3] << 24)) | 0; }
+function bF64(d, o) {
+  const buf = new ArrayBuffer(8);
+  const v = new DataView(buf);
+  v.setUint32(0, b32(d, o), true);
+  v.setUint32(4, b32(d, o + 4), true);
+  return v.getFloat64(0, true);
+}
+// RK 单元格数值：位 0（fX100）= 除以 100，位 1（fInt）= 整数，否则为 IEEE 高 32 位（低 32 位为 0）
+function rkToNumber(rk) {
+  let val;
+  if (rk & 0x02) val = rk >> 2; // fInt：带符号 30 位整数（算术右移保留符号）
+  else {
+    const buf = new ArrayBuffer(8);
+    const v = new DataView(buf);
+    v.setUint32(0, 0, true);
+    v.setUint32(4, rk & 0xFFFFFFFC, true);
+    val = v.getFloat64(0, true);
+  }
+  if (rk & 0x01) val /= 100; // fX100
+  return val;
+}
+function xlsNumStr(n) {
+  if (!Number.isFinite(n)) return "";
+  return String(Number.isInteger(n) ? n : parseFloat(n.toPrecision(12)));
+}
+function concatBytes(parts, size) {
+  let total = 0;
+  for (const p of parts) total += p.length;
+  const out = new Uint8Array(Number.isFinite(size) ? Math.min(total, size) : total);
+  let o = 0;
+  for (const p of parts) {
+    if (o >= out.length) break;
+    out.set(p.subarray(0, out.length - o), o);
+    o += p.length;
+  }
+  return out;
+}
+
+// 解析 OLE2 复合文档，返回 name → stream bytes
+function oleStreams(buffer) {
+  const bytes = new Uint8Array(buffer);
+  if (bytes.length < 512 || b32(bytes, 0) !== 0xE011CFD0 || b32(bytes, 4) !== 0xE11AB1A1) {
+    throw new Error("不是有效的 .xls 文件（缺少 OLE2 复合文档结构）");
+  }
+  const ssz = 1 << b16(bytes, 30);
+  const msz = 1 << b16(bytes, 32);
+  const secBytes = (n) => bytes.subarray((n + 1) * ssz, Math.min((n + 2) * ssz, bytes.length));
+  // DIFAT → FAT 扇区列表
+  const fatSectors = [];
+  for (let i = 0; i < 109; i++) {
+    const s = b32(bytes, 76 + i * 4);
+    if (s !== 0xFFFFFFFF && s < 0xFFFFFFFA) fatSectors.push(s);
+  }
+  let difat = b32(bytes, 68);
+  const difatCount = b32(bytes, 72);
+  for (let k = 0; k < difatCount && difat < 0xFFFFFFFA; k++) {
+    const sec = secBytes(difat);
+    for (let i = 0; i < ssz / 4 - 1; i++) {
+      const s = b32(sec, i * 4);
+      if (s !== 0xFFFFFFFF && s < 0xFFFFFFFA) fatSectors.push(s);
+    }
+    difat = b32(sec, ssz - 4);
+  }
+  const fat = [];
+  for (const fs of fatSectors) {
+    const sec = secBytes(fs);
+    for (let i = 0; i < ssz / 4; i++) fat.push(b32(sec, i * 4));
+  }
+  function chain(start) {
+    const out = [];
+    let s = start;
+    let guard = fat.length + 2;
+    while (s < 0xFFFFFFFA && guard-- > 0) {
+      out.push(s);
+      s = fat[s] ?? 0xFFFFFFFE;
+    }
+    return out;
+  }
+  // 目录项
+  const dirBytes = concatBytes(chain(b32(bytes, 48)).map(secBytes), Infinity);
+  const entries = [];
+  for (let o = 0; o + 128 <= dirBytes.length; o += 128) {
+    const nl = b16(dirBytes, o + 64);
+    const type = dirBytes[o + 66];
+    if (!nl || type === 0) continue;
+    let name = "";
+    const nameBytes = Math.min(nl, 64) - 2; // nameLen 含结尾 NUL 终结符
+    for (let i = 0; i + 1 < nameBytes; i += 2) name += String.fromCharCode(b16(dirBytes, o + i));
+    entries.push({ name, type, start: b32(dirBytes, o + 116), size: b32(dirBytes, o + 120) });
+  }
+  const root = entries.find((e) => e.type === 5);
+  // Mini FAT 与 Mini Stream（小于 4096 字节的流存放在根入口的 mini stream 里）
+  const miniFatStart = b32(bytes, 60);
+  const miniFatBytes = miniFatStart < 0xFFFFFFFA ? concatBytes(chain(miniFatStart).map(secBytes), Infinity) : new Uint8Array(0);
+  const miniFat = [];
+  for (let i = 0; i + 4 <= miniFatBytes.length; i += 4) miniFat.push(b32(miniFatBytes, i));
+  const miniStream = root && root.size > 0 && root.start < 0xFFFFFFFA ? concatBytes(chain(root.start).map(secBytes), root.size) : new Uint8Array(0);
+  function readStream(e) {
+    if (!e || e.start >= 0xFFFFFFFA) return new Uint8Array(0);
+    if (e.size < 0x1000) {
+      const parts = [];
+      let s = e.start;
+      let guard = miniFat.length + 2;
+      while (s < 0xFFFFFFFA && guard-- > 0) {
+        parts.push(miniStream.subarray(s * msz, Math.min((s + 1) * msz, miniStream.length)));
+        s = miniFat[s] ?? 0xFFFFFFFE;
+      }
+      return concatBytes(parts, e.size);
+    }
+    return concatBytes(chain(e.start).map(secBytes), e.size);
+  }
+  const out = new Map();
+  for (const e of entries) {
+    if (e.type === 2) out.set(e.name, readStream(e));
+  }
+  return out;
+}
+
+// SST（共享字符串表）解析，含 CONTINUE 跨记录延续
+function parseSstChunks(chunks) {
+  const unique = b32(chunks[0], 4);
+  const strings = [];
+  let ci = 0, pos = 8;
+  let crossed = false;
+  function next() {
+    crossed = false;
+    while (ci < chunks.length && pos >= chunks[ci].length) {
+      ci++;
+      pos = 0;
+      crossed = true;
+    }
+    if (ci >= chunks.length) return 0;
+    return chunks[ci][pos++];
+  }
+  for (let n = 0; n < unique; n++) {
+    const cch = next() | (next() << 8);
+    const flags = next();
+    let wide = (flags & 1) === 1; // 位 0（fHighByte）= 1 → 每字符 2 字节 UTF-16；0 → 8 位压缩
+    const rich = flags & 8, ext = flags & 4;
+    let s = "";
+    for (let k = 0; k < cch; k++) {
+      if (!wide) {
+        s += String.fromCharCode(next());
+        continue;
+      }
+      const lo = next();
+      if (crossed) {
+        // 延续记录开头是新的压缩标志字节
+        wide = (lo & 1) === 1;
+        if (!wide) { s += String.fromCharCode(next()); continue; }
+      }
+      const hi = next();
+      // 规范规定拆分不会落在单个 16 位字符中间；防御性兜底
+      if (crossed) { wide = (hi & 1) === 1; s += String.fromCharCode(lo); continue; }
+      s += String.fromCharCode(lo | (hi << 8));
+    }
+    if (rich) {
+      const cRun = next() | (next() << 8);
+      for (let j = 0; j < cRun * 4; j++) next();
+    }
+    if (ext) {
+      const cb = b32(new Uint8Array([next(), next(), next(), next()]), 0);
+      for (let j = 0; j < cb; j++) next();
+    }
+    strings.push(s);
+  }
+  return strings;
+}
+
+function biffRecords(bytes) {
+  const out = [];
+  let o = 0;
+  while (o + 4 <= bytes.length) {
+    const id = b16(bytes, o);
+    const len = b16(bytes, o + 2);
+    if (o + 4 + len > bytes.length) break;
+    out.push({ id, off: o + 4, len, abs: o }); // abs = 记录头在流内的绝对偏移
+    o += 4 + len;
+  }
+  return out;
+}
+
+function parseBiffSheet(bytes, recs, sst) {
+  const rowMap = new Map();
+  let maxCol = 0;
+  const setCell = (row, col, val) => {
+    let r = rowMap.get(row);
+    if (!r) { r = []; rowMap.set(row, r); }
+    r[col] = val;
+    if (col + 1 > maxCol) maxCol = col + 1;
+  };
+  const readStr = (o, cch, high) => {
+    // high = flags 位 0（fHighByte）= 1 → UTF-16 每字符 2 字节；0 → 8 位压缩
+    let s = "";
+    if (high) for (let k = 0; k < cch; k++) s += String.fromCharCode(b16(bytes, o + k * 2));
+    else for (let k = 0; k < cch; k++) s += String.fromCharCode(bytes[o + k]);
+    return s;
+  };
+  for (let i = 0; i < recs.length; i++) {
+    const r = recs[i];
+    const o = r.off;
+    switch (r.id) {
+      case 0x00FD: // LABELSST
+        setCell(b16(bytes, o), b16(bytes, o + 2), sst[b32(bytes, o + 6)] ?? "");
+        break;
+      case 0x0203: // NUMBER
+        setCell(b16(bytes, o), b16(bytes, o + 2), xlsNumStr(bF64(bytes, o + 6)));
+        break;
+      case 0x027E: // RK
+        setCell(b16(bytes, o), b16(bytes, o + 2), xlsNumStr(rkToNumber(bI32(bytes, o + 6))));
+        break;
+      case 0x00BD: { // MULRK（连续多个 RK）
+        const row = b16(bytes, o);
+        const colFirst = b16(bytes, o + 2);
+        let col = colFirst;
+        let p = o + 4;
+        while (p + 6 <= o + r.len - 2) {
+          setCell(row, col, xlsNumStr(rkToNumber(bI32(bytes, p + 2))));
+          col++;
+          p += 6;
+        }
+        break;
+      }
+      case 0x0006: { // FORMULA
+        const row = b16(bytes, o), col = b16(bytes, o + 2);
+        if (bytes[o + 6] === 0xFF && bytes[o + 7] === 0xFF) {
+          const t = bytes[o + 8];
+          if (t === 0) {
+            const s = recs[i + 1];
+            if (s && s.id === 0x0207) { // STRING
+              const cch = b16(bytes, s.off);
+              setCell(row, col, readStr(s.off + 3, cch, bytes[s.off + 2] & 1));
+            }
+          } else if (t === 1) {
+            setCell(row, col, bytes[o + 10] ? "TRUE" : "FALSE");
+          }
+        } else {
+          setCell(row, col, xlsNumStr(bF64(bytes, o + 6)));
+        }
+        break;
+      }
+      case 0x00D6: { // RSTRING（带格式字符串）
+        const row = b16(bytes, o), col = b16(bytes, o + 2);
+        const cch = b16(bytes, o + 6);
+        const flags = b16(bytes, o + 8);
+        let p = o + 10;
+        if (flags & 8) { const crun = b16(bytes, p); p += 2 + 4 * crun; }
+        if (flags & 4) { const cb = b32(bytes, p); p += 4 + cb; }
+        setCell(row, col, readStr(p, cch, flags & 1));
+        break;
+      }
+    }
+  }
+  const rows = [];
+  const rowNums = [...rowMap.keys()].sort((a, b) => a - b);
+  for (const rn of rowNums) {
+    const r = rowMap.get(rn);
+    const arr = new Array(maxCol);
+    for (let c = 0; c < maxCol; c++) arr[c] = r[c] ?? "";
+    while (arr.length && !String(arr[arr.length - 1] ?? "").trim()) arr.pop();
+    rows.push(arr);
+  }
+  return rows;
+}
+
+function parseXlsSheets(buffer) {
+  const streams = oleStreams(buffer);
+  let wb = streams.get("Workbook") || streams.get("Book");
+  if (!wb || !wb.length) {
+    // 兜底：取最大的流（个别生成器用别名命名工作簿流）
+    let best = null;
+    for (const [name, bytes] of streams) {
+      if (bytes.length > 1024 && (!best || bytes.length > best[1].length)) best = [name, bytes];
+    }
+    if (!best) throw new Error(".xls 中未找到工作簿数据流，请用 Excel 另存为 .xlsx 或 CSV");
+    wb = best[1];
+  }
+  const recs = biffRecords(wb);
+  if (!recs.length || recs[0].id !== 0x0809) throw new Error("不是有效的 .xls 工作簿");
+  const bofVers = b16(wb, recs[0].off); // BOF 数据首字段即版本号
+  if (bofVers !== 0x0600) throw new Error("仅支持 BIFF8 格式（Excel 97-2003）的 .xls，请用 Excel 另存为 .xlsx");
+  // 按 BOF/EOF 切分子流：globals + 各工作表
+  const subs = [];
+  let cur = null;
+  for (const r of recs) {
+    if (r.id === 0x0809) { cur = { start: r, recs: [] }; subs.push(cur); }
+    if (cur) cur.recs.push(r);
+    if (r.id === 0x000A) cur = null;
+  }
+  const globals = subs[0];
+  // SST（含紧随的 CONTINUE）
+  let sst = [];
+  for (let i = 0; i < globals.recs.length; i++) {
+    if (globals.recs[i].id === 0x00FC) {
+      const chunks = [wb.subarray(globals.recs[i].off, globals.recs[i].off + globals.recs[i].len)];
+      let j = i + 1;
+      while (j < globals.recs.length && globals.recs[j].id === 0x003C) {
+        const c = globals.recs[j];
+        chunks.push(wb.subarray(c.off, c.off + c.len));
+        j++;
+      }
+      sst = parseSstChunks(chunks);
+      break;
+    }
+  }
+  const sheets = [];
+  for (const r of globals.recs) {
+    if (r.id !== 0x0085) continue; // BOUNDSHEET
+    const o = r.off;
+    if ((b16(wb, o + 4) >> 2) !== 0) continue; // 非工作表（图表等）
+    const cch = wb[o + 6];
+    const flags = wb[o + 7];
+    const name = readBoundedSheetName(wb, o + 8, cch, flags & 1);
+    const lbPlyPos = b32(wb, o); // 指向该工作表 BOF 记录头（含 4 字节头）的偏移
+    const sub = subs.find((s) => s.start.abs === lbPlyPos);
+    if (sub) sheets.push({ name, rows: parseBiffSheet(wb, sub.recs, sst) });
+  }
+  if (!sheets.length) throw new Error(".xls 中未找到工作表，请用 Excel 另存为 .xlsx 或 CSV");
+  return sheets;
+}
+function readBoundedSheetName(bytes, o, cch, high) {
+  // high = flags 位 0（fHighByte）= 1 → UTF-16LE 每字符 2 字节；0 → 8 位压缩
+  let s = "";
+  if (high) for (let k = 0; k < cch; k++) s += String.fromCharCode(b16(bytes, o + k * 2));
+  else for (let k = 0; k < cch; k++) s += String.fromCharCode(bytes[o + k]);
+  return s;
+}
+
 // ================= 成绩单列识别 =================
 function normalizeHeaderCell(s) {
   return nfkc(s).replace(/\s+/g, "").replace(/[（(][^)）]*[)）]/g, "").replace(/[:：*]/g, "").toLowerCase();
@@ -771,13 +1124,18 @@ function analyzeImportRows(rows, options = {}) {
   return analyzeImportWorkbook([{ name: "", rows }], options);
 }
 async function readImportFile(file, options = {}) {
-  const name = (file.name || "").toLowerCase();
-  if (name.endsWith(".xls")) throw new Error("不支持旧版 .xls，请用 Excel 另存为 .xlsx 或 CSV");
-  if (name.endsWith(".xlsx")) {
-    const sheets = await parseXlsxSheets(await file.arrayBuffer());
+  const buf = await file.arrayBuffer();
+  const head = new Uint8Array(buf, 0, Math.min(8, buf.byteLength));
+  const isZip = head[0] === 0x50 && head[1] === 0x4B; // PK → xlsx
+  const isOle = head.length >= 8 && b32(head, 0) === 0xE011CFD0 && b32(head, 4) === 0xE11AB1A1; // OLE2 → 旧版 xls
+  if (isOle || (!isZip && /\.xls$/i.test(file.name || ""))) {
+    const sheets = parseXlsSheets(buf);
     return analyzeImportWorkbook(sheets, options);
   }
-  const buf = await file.arrayBuffer();
+  if (isZip || /\.xlsx$/i.test(file.name || "")) {
+    const sheets = await parseXlsxSheets(buf);
+    return analyzeImportWorkbook(sheets, options);
+  }
   let text = new TextDecoder("utf-8").decode(buf);
   if (text.includes("\uFFFD")) text = new TextDecoder("gbk").decode(buf);
   return analyzeImportRows(parseCsv(text), options);
@@ -904,12 +1262,12 @@ function showNotice(el_, message, kind = "info") {
 
 function renderLogin() {
   renderTopnav(false);
-  const email = h("input", { class: "input", type: "email", required: true, placeholder: "教师邮箱" });
-  const password = h("input", { class: "input", type: "password", required: true, placeholder: "密码" });
+  const user = h("input", { class: "input", type: "text", required: true, placeholder: "如：数学（或完整邮箱）", autocomplete: "username" });
+  const password = h("input", { class: "input", type: "password", required: true, placeholder: "密码", autocomplete: "current-password" });
   const errBox = h("div", { class: "notice error", style: "display:none" });
   const submit = h("button", { class: "btn primary", type: "submit", text: "登录教师端" });
   const form = h("form", { class: "stack" },
-    h("label", { class: "field" }, h("span", { text: "邮箱" }), email),
+    h("label", { class: "field" }, h("span", { text: "科目 / 用户名" }), user),
     h("label", { class: "field" }, h("span", { text: "密码" }), password),
     errBox, submit);
   form.addEventListener("submit", async (ev) => {
@@ -917,7 +1275,7 @@ function renderLogin() {
     errBox.style.display = "none";
     submit.disabled = true;
     try {
-      const session = await signIn(email.value, password.value);
+      const session = await signIn(user.value, password.value);
       if (!session.subject) {
         clearSession();
         throw new Error("该账号未绑定科目（语数英物化地），请联系管理员在 Supabase 后台设置 profiles.subject");
@@ -932,7 +1290,7 @@ function renderLogin() {
   });
   app.replaceChildren(h("section", { class: "card narrow-card" },
     h("h2", { class: "card-title", text: "教师登录" }),
-    h("p", { class: "sub", text: "语文 / 数学 / 英语 / 物理 / 化学 / 地理 各科教师使用科目账号登录。" }),
+    h("p", { class: "sub", text: "直接输入科目名登录：语文 / 数学 / 英语 / 物理 / 化学 / 地理（无需填写邮箱后缀）。" }),
     form));
 }
 
@@ -992,7 +1350,7 @@ async function renderWorkspace(session) {
 
   // ---- 导入成绩面板 ----
   function renderImportPanel(exam) {
-    const fileInput = h("input", { class: "input", type: "file", accept: ".csv,.txt,.xlsx,text/csv" });
+    const fileInput = h("input", { class: "input", type: "file", accept: ".csv,.txt,.xlsx,.xls,text/csv" });
     const preview = h("div", { class: "stack" });
     let parsed = null;
     let state = null;
@@ -1105,8 +1463,8 @@ async function renderWorkspace(session) {
         h("h2", { class: "card-title", text: `导入成绩：${exam.exam_name}` }),
         h("button", { class: "btn ghost", type: "button", onclick: () => panelArea.replaceChildren(), text: "取消" })),
       h("div", { class: "actions" }, h("button", { class: "btn ghost", type: "button", onclick: downloadTemplate, text: "下载 CSV 模板" })),
-      h("label", { class: "field" }, h("span", { text: "选择成绩文件（Excel .xlsx 成绩单 / CSV）" }), fileInput),
-      h("p", { class: "hint", text: "直接选 Excel 成绩单即可，无需整理：自动挑选最像成绩单的工作表，在前 30 行内定位表头，兼容多科成绩单（按本场考试科目选列），并按数值分布兜底推断分数列；标题、制表说明、合并表头、空行会自动跳过。导入只读取「姓名」列，成绩单自带的考号列一律忽略：考号由 Supabase 里的「姓名↔考号」名单按姓名重分配，不在名单内的姓名该行直接丢弃。题号列（如 1、第1题）与分项列（如 客观题、主观题）会自动识别为小题分，随成绩一同发布供学生查看。识别不准时可在下方手动指定分数列。CSV 支持 UTF-8 与 Excel ANSI(GBK)；旧版 .xls 请先另存为 .xlsx。" }),
+      h("label", { class: "field" }, h("span", { text: "选择成绩文件（Excel .xlsx / .xls 成绩单 / CSV）" }), fileInput),
+      h("p", { class: "hint", text: "直接选 Excel 成绩单即可，无需整理：自动挑选最像成绩单的工作表，在前 30 行内定位表头，兼容多科成绩单（按本场考试科目选列），并按数值分布兜底推断分数列；标题、制表说明、合并表头、空行会自动跳过。导入只读取「姓名」列，成绩单自带的考号列一律忽略：考号由 Supabase 里的「姓名↔考号」名单按姓名重分配，不在名单内的姓名该行直接丢弃。题号列（如 1、第1题）与分项列（如 客观题、主观题）会自动识别为小题分，随成绩一同发布供学生查看。识别不准时可在下方手动指定分数列。CSV 支持 UTF-8 与 Excel ANSI(GBK)；旧版 .xls（Excel 97-2003）可直接导入。" }),
       preview,
       h("div", { class: "actions" }, importBtn)));
     panelArea.scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -1286,6 +1644,7 @@ window.__teacherAPI__ = {
   detectColumns, detectSubScoreColumns, normalizeHeaderCell, colIndexToLetters, readImportFile,
   rowsToImportData, buildCsvTemplate, formatSubScores, normalizeName, normalizeExamNo,
   formatDate, formatTime, beijingDateToIso, beijingToday, statusText, esc,
+  parseXlsSheets, normalizeTeacherEmail, EMAIL_BY_SUBJECT, TEACHER_EMAIL_DOMAIN,
   SUBJECT_BY_EMAIL, MATH_SUBJECTS, FIXED_CLASS, api: { signIn, signOut, getSession, listExams, createExam, updateExam, deleteExam, importScores, setExamStatus, getSyncJob, resyncSite },
 };
   </script>
