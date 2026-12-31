@@ -858,3 +858,35 @@ test(".xls 走完整导入链路：readImportFile 按文件头嗅探并自动识
   assert.ok(teacherHtml.includes('.csv,.txt,.xlsx,.xls'), "文件选择框应接受 .xls");
   assert.ok(teacherHtml.includes(".xls（Excel 97-2003）可直接导入"), "提示文案应说明 .xls 可直接导入");
 });
+
+// ================= 版本号与更新内容 =================
+
+test("版本号与更新内容：两端展示一致，构建时间由同步注入", () => {
+  // 学生端（ES5）
+  assert.ok(studentHtml.includes('<span id="footer-ver">'), "学生端页脚应有版本号节点");
+  assert.ok(studentScript.includes('var APP_VERSION = "1.4.0";'), "学生端应声明版本号");
+  assert.ok(studentScript.includes('var BUILD_AT = "__BUILD_AT__";'), "学生端应有构建时间占位符");
+  assert.ok(studentScript.includes("function renderChangelog"), "学生端应有更新内容渲染函数");
+  assert.ok(studentScript.includes('"更新内容"'), "学生端应有更新内容按钮");
+  assert.ok(studentScript.includes('版本 v" + APP_VERSION'), "环境自检行应展示版本号");
+  assert.ok(studentScript.includes('v: "1.4.0"') && studentScript.includes('v: "1.0.0"'),
+    "学生端 changelog 应覆盖 v1.0.0 → v1.4.0");
+  // 教师端（现代语法）
+  assert.ok(teacherScript.includes('const APP_VERSION = "1.4.0";'), "教师端应声明版本号");
+  assert.ok(teacherScript.includes('const APP_BUILD_AT = "__BUILD_AT__";'), "教师端应有构建时间占位符");
+  assert.ok(teacherScript.includes("function toggleChangelog"), "教师端应有更新内容面板开关");
+  assert.ok(teacherScript.includes('"changelog-panel"'), "教师端应有 changelog 面板节点");
+  assert.ok(teacherScript.includes("class: \"ver\""), "教师端顶栏应显示版本号");
+  assert.ok(teacherScript.includes("onclick: toggleChangelog"), "顶栏应挂载更新内容按钮");
+  // 两端版本号一致
+  assert.equal(
+    teacherScript.match(/const APP_VERSION = "([^"]+)";/)[1],
+    studentScript.match(/var APP_VERSION = "([^"]+)";/)[1],
+  );
+  // 同步函数注入构建时间（学生页 + 教师页）
+  assert.ok(syncTs.includes('replace("__SCORE_PAYLOAD_B64__"'), "学生页注入成绩");
+  assert.ok(syncTs.includes('replace("__BUILD_AT__", buildAt)'), "sync-scores 应替换 __BUILD_AT__");
+  assert.ok(syncTs.includes("teacherTemplate.replace(\"__BUILD_AT__\", buildAt)"), "教师页也应注入构建时间");
+  // 内容哈希仍基于注入前的教师模板，避免构建时间变化造成重复提交
+  assert.ok(syncTs.includes('sha256Hex(studentHtml + "\\u0000" + teacherTemplate)'), "哈希应基于占位符版教师模板");
+});
