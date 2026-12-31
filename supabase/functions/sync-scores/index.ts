@@ -276,7 +276,7 @@ async function buildStaticSite(): Promise<{
   const contentHash = await sha256Hex(studentHtml + "\u0000" + teacherTemplate);
   return {
     studentHtml,
-    teacherHtml: teacherTemplate,
+    teacherHtml,
     contentHash,
     examCount: exams.length,
     studentCount: byStudent.size,
