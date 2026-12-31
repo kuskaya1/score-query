@@ -266,7 +266,13 @@ async function buildStaticSite(): Promise<{
   };
 
   const { student: template, teacher: teacherTemplate } = await getTemplateFiles();
-  const studentHtml = template.replace("__SCORE_PAYLOAD_B64__", toBase64(JSON.stringify(payload)));
+  // 注入构建时间（两页统一），页面用它展示「构建于 …」；版本号 APP_VERSION 由模板自身维护
+  const buildAt = new Date().toISOString();
+  const studentHtml = template
+    .replace("__SCORE_PAYLOAD_B64__", toBase64(JSON.stringify(payload)))
+    .replace("__BUILD_AT__", buildAt);
+  const teacherHtml = teacherTemplate.replace("__BUILD_AT__", buildAt);
+  // 哈希基于注入前的教师模板（占位符版）：避免仅构建时间变化触发重复提交
   const contentHash = await sha256Hex(studentHtml + "\u0000" + teacherTemplate);
   return {
     studentHtml,
