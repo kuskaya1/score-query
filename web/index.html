@@ -136,7 +136,7 @@ tr:last-child td { border-bottom: none; }
     </div>
   </header>
   <main id="app" class="container"></main>
-  <footer class="footer">成绩数据仅按考号与花名册序号展示，不含学生姓名。</footer>
+  <footer class="footer">成绩数据仅按考号与花名册序号展示，不含学生姓名。<span id="footer-ver"></span></footer>
 
   <script>
 function _toConsumableArray(t) { var m = _iterableToArray(t); return m === t ? _arrayLikeToArray(t) : m || _unsupportedIterableToArray(t) || _nonIterableSpread(); }
@@ -225,6 +225,31 @@ try {
 } catch (err) {
   console.warn("内嵌成绩数据解析失败", err);
   EMBEDDED_DATA = null;
+}
+// ===== 版本号与更新内容 =====
+// APP_VERSION 随每次发布手动更新；BUILD_AT 由 sync-scores 同步时注入（本地打开保持占位符则不显示）
+var APP_VERSION = "1.4.0";
+var BUILD_AT = "__BUILD_AT__";
+var CHANGELOG = [
+  { v: "1.4.0", date: "2026/12/31", items: ["教师端支持旧版 .xls（Excel 97-2003）成绩单直接导入", "教师登录改用科目名：输入「数学」等即可，无需邮箱", "页面新增版本号与更新内容展示"] },
+  { v: "1.3.0", date: "2026/12/30", items: ["教师端与学生端拆分为两个独立页面", "建立语 / 数 / 英 / 物 / 化 / 地六个科目教师账号", "发布考试自动取当天日期，去掉科目选择（数学可选数学 / 全科）"] },
+  { v: "1.2.0", date: "2026/12/29", items: ["全面兼容平板旧 WebView：纯 ES5 + 纯 JS SHA-256", "新增 30 项环境自检与查分逐步追踪", "支持全角考号输入"] },
+  { v: "1.1.0", date: "2026/12/28", items: ["成绩单展示小题分明细", "考试时间只精确到日期"] },
+  { v: "1.0.0", date: "2026/12/26", items: ["上线考号查分，成绩随页面内置可离线查询", "支持导出成绩单 CSV"] }
+];
+function renderChangelog(target) {
+  try {
+    setChildren(target);
+    for (var i = 0; i < CHANGELOG.length; i++) {
+      var entry = CHANGELOG[i];
+      target.appendChild(el("div", { className: "hint", text: "v" + entry.v + "（" + entry.date + "）" }));
+      for (var j = 0; j < entry.items.length; j++) {
+        target.appendChild(el("div", { className: "hint", text: "· " + entry.items[j] }));
+      }
+    }
+  } catch (e) {
+    target.textContent = "更新内容渲染失败：" + (e && e.message ? e.message : String(e));
+  }
 }
 function normalizeName(raw) {
   return nfkc(raw).trim().replace(/\s+/g, "");
@@ -379,7 +404,7 @@ function renderCompatReport(target, checks, expanded, extraLines) {
     for (var i = 0; i < checks.length; i++) if (checks[i].ok) ok++;
     setChildren(target, el("div", {
       className: "hint",
-      text: "环境自检：" + ok + "/" + checks.length + " 项通过 · 安全上下文=" + (typeof isSecureContext !== "undefined" && isSecureContext ? "是" : "否") + (expanded ? "" : " · 点「支持功能检查」展开全部")
+      text: "环境自检：" + ok + "/" + checks.length + " 项通过 · 安全上下文=" + (typeof isSecureContext !== "undefined" && isSecureContext ? "是" : "否") + " · 版本 v" + APP_VERSION + (expanded ? "" : " · 点「支持功能检查」展开全部")
     }));
     if (extraLines) {
       for (var j = 0; j < extraLines.length; j++) {
@@ -509,6 +534,19 @@ function renderStudent(container) {
   var diag = el("div", {
     className: "hint"
   });
+  var logExpanded = false;
+  var logPanel = el("div", {
+    className: "hint"
+  });
+  var logBtn = el("button", {
+    className: "btn ghost small",
+    type: "button",
+    onClick: function onClick() {
+      logExpanded = !logExpanded;
+      if (logExpanded) renderChangelog(logPanel);
+      else setChildren(logPanel);
+    }
+  }, "更新内容");
   var checkBtn = el("button", {
     className: "btn ghost small",
     type: "button",
@@ -552,7 +590,7 @@ function renderStudent(container) {
     text: "筛选考试"
   }), examSelect), queryBtn), hint, el("div", {
     className: "actions"
-  }, reloadBtn, checkBtn), diag, resultBox);
+  }, reloadBtn, checkBtn, logBtn), logPanel, diag, resultBox);
   setChildren(container, card);
   var manifest = EMBEDDED_DATA ? (_EMBEDDED_DATA$manife = EMBEDDED_DATA.manifest) !== null && _EMBEDDED_DATA$manife !== void 0 ? _EMBEDDED_DATA$manife : {
     exams: []
@@ -800,6 +838,14 @@ function route() {
 }
 window.addEventListener("hashchange", route);
 route();
+// 页脚版本号：构建时间由 sync-scores 注入，本地打开显示纯版本号
+try {
+  var _footerVer = document.getElementById("footer-ver");
+  if (_footerVer) {
+    var _built = BUILD_AT && BUILD_AT.indexOf("__") !== 0 ? "，构建于 " + formatTime(BUILD_AT) : "";
+    _footerVer.textContent = "页面版本 v" + APP_VERSION + _built;
+  }
+} catch (_) {}
 </script>
 </body>
 </html>
