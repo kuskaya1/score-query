@@ -130,39 +130,51 @@ async function github(apiPath: string, method = "GET", body?: unknown): Promise<
   return await res.json();
 }
 
-// 从 main 分支读取前端模板（包含 __SCORE_PAYLOAD_B64__ 占位符）
-async function getTemplateHtml(): Promise<string> {
+// 从 main 分支读取前端模板：
+//   web/index.html  学生查分页（含 __SCORE_PAYLOAD_B64__ 占位符，注入成绩）
+//   web/teacher.html 教师端页面（原样发布，无需注入）
+async function getTemplateFiles(): Promise<{ student: string; teacher: string }> {
   const repo = `/repos/${GITHUB_OWNER}/${GITHUB_REPO}`;
-  const file = await github(`${repo}/contents/web/index.html?ref=main`);
-  const html = fromBase64Utf8(file.content ?? "");
-  if (!html.includes("__SCORE_PAYLOAD_B64__")) {
+  const [studentFile, teacherFile] = await Promise.all([
+    github(`${repo}/contents/web/index.html?ref=main`),
+    github(`${repo}/contents/web/teacher.html?ref=main`),
+  ]);
+  const student = fromBase64Utf8(studentFile.content ?? "");
+  if (!student.includes("__SCORE_PAYLOAD_B64__")) {
     throw new Error("web/index.html 缺少 __SCORE_PAYLOAD_B64__ 占位符");
   }
-  return html;
+  const teacher = fromBase64Utf8(teacherFile.content ?? "");
+  return { student, teacher };
 }
 
-// 一次 commit 更新 index.html 并删除旧 data/ 下的静态 JSON
-async function commitSiteHtml(html: string, message: string): Promise<string> {
+// 一次 commit 更新学生页 + 教师页，并清理旧 data/ 分片 JSON 与遗留 styles.css
+async function commitSiteFiles(files: { path: string; content: string }[], message: string): Promise<string> {
   const repo = `/repos/${GITHUB_OWNER}/${GITHUB_REPO}`;
   const ref = await github(`${repo}/git/ref/heads/${GITHUB_BRANCH}`);
   const headCommit = await github(`${repo}/git/commits/${ref.object.sha}`);
   const treeRes = await github(`${repo}/git/trees/${headCommit.tree.sha}?recursive=1`);
 
-  // 删除旧分片 JSON（保留 data/.gitkeep、.nojekyll 等非成绩文件）
+  // 删除旧分片 JSON（保留 data/.gitkeep、.nojekyll 等非成绩文件）与遗留样式文件
+  const deletePaths = ["styles.css"];
   const deletions = (treeRes.tree as any[])
-    .filter((item) => item.type === "blob" && item.path.startsWith("data/") && item.path !== "data/.gitkeep")
+    .filter(
+      (item) =>
+        item.type === "blob" &&
+        ((item.path.startsWith("data/") && item.path !== "data/.gitkeep") || deletePaths.includes(item.path)),
+    )
     .map((item) => ({ path: item.path, mode: "100644", type: "blob", sha: null }));
 
-  const blob = await github(`${repo}/git/blobs`, "POST", {
-    content: toBase64(html),
-    encoding: "base64",
-  });
+  const entries = [];
+  for (const file of files) {
+    const blob = await github(`${repo}/git/blobs`, "POST", {
+      content: toBase64(file.content),
+      encoding: "base64",
+    });
+    entries.push({ path: file.path, mode: "100644", type: "blob", sha: blob.sha });
+  }
   const newTree = await github(`${repo}/git/trees`, "POST", {
     base_tree: headCommit.tree.sha,
-    tree: [
-      ...deletions,
-      { path: "index.html", mode: "100644", type: "blob", sha: blob.sha },
-    ],
+    tree: [...deletions, ...entries],
   });
   const newCommit = await github(`${repo}/git/commits`, "POST", {
     message,
@@ -173,7 +185,13 @@ async function commitSiteHtml(html: string, message: string): Promise<string> {
   return newCommit.sha as string;
 }
 
-async function buildStaticHtml(): Promise<{ html: string; contentHash: string; examCount: number; studentCount: number }> {
+async function buildStaticSite(): Promise<{
+  studentHtml: string;
+  teacherHtml: string;
+  contentHash: string;
+  examCount: number;
+  studentCount: number;
+}> {
   // 只读取已发布考试；姓名仅存在于 student_roster，本函数绝不读取该表
   const exams = await supabaseGet<ExamRow[]>(
     "exams?publish_status=eq.published&select=id,exam_name,exam_time,subject,full_score,version,roster_scope&order=exam_time.desc"
@@ -247,11 +265,13 @@ async function buildStaticHtml(): Promise<{ html: string; contentHash: string; e
     records,
   };
 
-  const template = await getTemplateHtml();
-  const html = template.replace("__SCORE_PAYLOAD_B64__", toBase64(JSON.stringify(payload)));
+  const { student: template, teacher: teacherTemplate } = await getTemplateFiles();
+  const studentHtml = template.replace("__SCORE_PAYLOAD_B64__", toBase64(JSON.stringify(payload)));
+  const contentHash = await sha256Hex(studentHtml + "\u0000" + teacherTemplate);
   return {
-    html,
-    contentHash: await sha256Hex(html),
+    studentHtml,
+    teacherHtml: teacherTemplate,
+    contentHash,
     examCount: exams.length,
     studentCount: byStudent.size,
   };
@@ -272,7 +292,7 @@ Deno.serve(async (req: Request) => {
   if (!locked) return json({ skipped: true, reason: "sync already running" }, 202);
 
   try {
-    const { html, contentHash, examCount, studentCount } = await buildStaticHtml();
+    const { studentHtml, teacherHtml, contentHash, examCount, studentCount } = await buildStaticSite();
     const job = await supabaseGet<{ content_hash: string | null }>("sync_jobs?id=eq.1&select=content_hash");
     const previousHash = job[0]?.content_hash ?? null;
 
@@ -281,9 +301,12 @@ Deno.serve(async (req: Request) => {
       return json({ skipped: true, reason: "content unchanged", examCount });
     }
 
-    const commitSha = await commitSiteHtml(
-      html,
-      `chore(scores): sync published exams into single-file page (${examCount} exams, ${studentCount} students)`
+    const commitSha = await commitSiteFiles(
+      [
+        { path: "index.html", content: studentHtml },
+        { path: "teacher.html", content: teacherHtml },
+      ],
+      `chore(scores): sync student + teacher pages (${examCount} exams, ${studentCount} students)`
     );
     await rpc("sync_lock_finish", {
       p_status: "success",
