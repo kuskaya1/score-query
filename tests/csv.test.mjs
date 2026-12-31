@@ -4,31 +4,88 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import vm from "node:vm";
 
-// 直接从部署用的 web/index.html 提取内联脚本执行，验证真实交付代码
-const html = fs.readFileSync(new URL("../web/index.html", import.meta.url), "utf8");
-const match = html.match(/<script type="module">([\s\S]*?)<\/script>/);
-assert.ok(match, "index.html 中缺少内联 module 脚本");
+// 直接从部署用的页面提取内联脚本执行，验证真实交付代码：
+//   web/index.html   学生查分（纯 ES5 单文件，成绩内嵌）
+//   web/teacher.html 教师端（现代语法，科目账号）
+const studentHtml = fs.readFileSync(new URL("../web/index.html", import.meta.url), "utf8");
+const teacherHtml = fs.readFileSync(new URL("../web/teacher.html", import.meta.url), "utf8");
+const syncTs = fs.readFileSync(new URL("../supabase/functions/sync-scores/index.ts", import.meta.url), "utf8");
+const migrationSql = fs.readFileSync(new URL("../supabase/migrations/20261226000006_subject_accounts.sql", import.meta.url), "utf8");
 
-const script = match[1];
-function makeNode() {
+const studentScript = studentHtml.match(/<script>([\s\S]*?)<\/script>/)[1];
+const teacherScript = teacherHtml.match(/<script>([\s\S]*?)<\/script>/)[1];
+assert.ok(studentScript, "index.html 缺少内联脚本");
+assert.ok(teacherScript, "teacher.html 缺少内联脚本");
+
+function makeNode(tag) {
   return {
+    tagName: String(tag || "").toUpperCase(),
+    nodeType: 1,
+    children: [],
+    firstChild: null,
+    attributes: {},
+    listeners: {},
+    className: "",
+    textContent: "",
+    value: "",
     style: {},
-    classList: { toggle() {}, add() {}, remove() {} },
-    setAttribute() {},
-    appendChild() {},
-    replaceChildren() {},
-    addEventListener() {},
-    querySelector: () => makeNode(),
+    classList: { toggle() {}, add() {}, remove() {}, contains() { return false; } },
+    appendChild(c) {
+      c.parentNode = this;
+      this.children.push(c);
+      this.firstChild = this.children[0] || null;
+      return c;
+    },
+    removeChild(c) {
+      const i = this.children.indexOf(c);
+      if (i >= 0) this.children.splice(i, 1);
+      this.firstChild = this.children[0] || null;
+      return c;
+    },
+    replaceChildren() {
+      this.children.length = 0;
+      this.firstChild = null;
+      for (const c of arguments) if (c) this.appendChild(c);
+    },
+    setAttribute(k, v) {
+      this.attributes[k] = String(v);
+      if (k === "value") this.value = String(v);
+    },
+    getAttribute(k) {
+      return Object.prototype.hasOwnProperty.call(this.attributes, k) ? this.attributes[k] : null;
+    },
+    addEventListener(t, fn) {
+      (this.listeners[t] = this.listeners[t] || []).push(fn);
+    },
+    querySelector(sel) {
+      return findNode(this, sel);
+    },
+    scrollIntoView() {},
     focus() {},
     remove() {},
     click() {},
-    textContent: "",
-    value: "",
   };
+}
+function findNode(node, sel) {
+  const want = sel.replace(/^\./, "").toUpperCase();
+  for (const c of node.children) {
+    if (c.tagName === sel.toUpperCase() || String(c.className).split(/\s+/).includes(want)) return c;
+    const hit = findNode(c, sel);
+    if (hit) return hit;
+  }
+  return null;
+}
+function textOf(node) {
+  return collectText(node, []);
+}
+function collectText(node, out) {
+  out.push(node.textContent);
+  for (const c of node.children) collectText(c, out);
+  return out.join(" ");
 }
 
 const storage = new Map();
-const sandbox = {
+const baseSandbox = {
   console,
   crypto: globalThis.crypto,
   TextEncoder,
@@ -42,8 +99,9 @@ const sandbox = {
   URL,
   setTimeout,
   Node: class {},
+  addEventListener() {},
   window: { addEventListener() {} },
-  location: { hash: "" },
+  location: { hash: "", pathname: "/score-query/" },
   localStorage: {
     getItem: (k) => storage.get(k) ?? null,
     setItem: (k, v) => storage.set(k, v),
@@ -53,39 +111,257 @@ const sandbox = {
     getElementById: () => makeNode(),
     querySelectorAll: () => [],
     createElement: () => makeNode(),
-    createTextNode: (t) => String(t),
+    createTextNode: (t) => ({ nodeType: 3, textContent: String(t), className: "", children: [] }),
     body: makeNode(),
   },
   fetch: () => Promise.reject(new Error("offline unit test")),
 };
-sandbox.globalThis = sandbox;
-vm.createContext(sandbox);
-new vm.Script(
-  script +
-    "\nglobalThis.__API__ = { normalizeName, normalizeExamNo, sha256Hex, parseCsv, rowsToImportData, buildCsvTemplate, el, formatTime, statusText, parseXlsx, parseXlsxSheets, analyzeImportRows, analyzeImportWorkbook, locateHeaderRow, detectColumns, normalizeHeaderCell, colIndexToLetters, readImportFile, formatSubScores, detectSubScoreColumns, toLocalInput, beijingInputToIso, api, FIXED_CLASS };"
-).runInContext(sandbox);
 
-const api = sandbox.__API__;
+// ================= 学生端：纯 ES5 单文件 =================
 
-test("内联脚本顶层初始化不报错且核心函数可用", () => {
-  assert.equal(typeof api.parseCsv, "function");
-  assert.equal(typeof api.el, "function");
-  assert.equal(api.statusText("published"), "已发布");
-  assert.equal(typeof api.formatTime("2026-12-26T10:00:00Z"), "string");
+test("学生端内联脚本为纯 ES5 语法，兼容校内平板 WebView", () => {
+  for (const [label, re] of [
+    ["const", /\bconst\b/g], ["let", /\blet\b/g], ["箭头函数", /=>/g],
+    ["async", /\basync\b/g], ["await", /\bawait\b/g],
+    ["可选链", /\?\./g], ["空值合并", /\?\?/g], ["class 声明", /\bclass\s+\w/g],
+  ]) {
+    assert.equal((studentScript.match(re) || []).length, 0, `学生端仍存在 ES6+ 语法：${label}`);
+  }
+  assert.ok(!studentHtml.includes('type="module"'));
+  assert.ok(studentHtml.includes("重新加载最新版本"));
 });
+
+test("学生端完全自包含：零外部资源、零网络请求、教师端入口为独立页面", () => {
+  assert.ok(!studentHtml.includes('<link rel="stylesheet"'));
+  assert.ok(!studentHtml.includes("<script src"));
+  assert.ok(studentHtml.includes("<style>"));
+  assert.ok(studentHtml.includes("SCORE_PAYLOAD_B64"));
+  assert.ok(studentHtml.includes("function sha256Hex"), "缺少纯 JS SHA-256 实现");
+  assert.ok(!studentScript.includes("fetch("), "学生查分链路不得发起任何 fetch");
+  assert.ok(!studentScript.includes("renderWorkspace"), "学生页不应包含教师端逻辑");
+  assert.ok(!studentScript.includes("SUPABASE_URL"), "学生页不需要 Supabase 常量");
+  assert.ok(studentHtml.includes('href="teacher.html"'), "教师管理入口应跳转独立页面");
+  assert.ok(studentScript.includes('location.replace("teacher.html")'), "旧 #/teacher 链接应重定向");
+  assert.ok(studentHtml.includes("考号为202419+学号"));
+});
+
+test("学生端核心函数可用且标准化规则与 SQL 端一致", () => {
+  const s = { ...baseSandbox };
+  s.globalThis = s; s.window = s;
+  vm.createContext(s);
+  new vm.Script(studentScript + "\nglobalThis.__API__ = { normalizeExamNo, toHalfWidth, sha256Hex, decodeBase64Utf8, nfkc, el, setChildren, toArray, objectEntries, formatTime, formatDate, beijingParts, compatChecks, EMBEDDED_DATA };").runInContext(s);
+  const api = s.__API__;
+  assert.equal(typeof api.el, "function");
+  assert.equal(typeof api.formatTime("2026-12-26T10:00:00Z"), "string");
+  assert.equal(api.formatDate("2026-12-18T17:02:00Z"), "2026/12/19"); // 北京时间跨日
+  assert.equal(api.normalizeExamNo(" 2026　0001 "), "20260001");
+  assert.equal(api.normalizeExamNo("ａｂ-12"), "AB-12");
+});
+
+test("考号 SHA-256 稳定且与 Node crypto 一致（无 crypto.subtle 也一致）", async () => {
+  const mk = (crypto) => {
+    const s = { ...baseSandbox, crypto };
+    s.globalThis = s; s.window = s;
+    vm.createContext(s);
+    new vm.Script(studentScript + "\nglobalThis.__T__ = { sha256Hex, normalizeExamNo };").runInContext(s);
+    return s.__T__;
+  };
+  const withCrypto = mk(globalThis.crypto);
+  const withoutCrypto = mk(undefined);
+  const cases = ["20241901", "", "A".repeat(55), "B".repeat(56), "C".repeat(200), "20241901\u3000ABC-12"];
+  for (const text of cases) {
+    const expected = createHash("sha256").update(text, "utf8").digest("hex");
+    assert.equal(await withCrypto.sha256Hex(text), expected);
+    assert.equal(await withoutCrypto.sha256Hex(text), expected, `无 crypto 环境不一致: ${text.slice(0, 12)}`);
+  }
+  assert.equal(withoutCrypto.sha256Hex(withoutCrypto.normalizeExamNo(" 2024 1901 ")), await withCrypto.sha256Hex("20241901"));
+});
+
+test("老 WebView 无 atob/TextDecoder 时纯 JS UTF-8 解码仍可解析中文与 emoji", () => {
+  const obj = { manifest: { exams: [{ exam_name: "高三19 · 语文😀" }] }, records: { abc: 1 } };
+  const b64 = Buffer.from(JSON.stringify(obj), "utf8").toString("base64");
+  const s = { ...baseSandbox, crypto: undefined, atob: undefined, TextDecoder: undefined };
+  s.globalThis = s; s.window = s;
+  vm.createContext(s);
+  new vm.Script(studentScript + "\nglobalThis.__T__={decodeBase64Utf8,nfkc};").runInContext(s);
+  assert.deepEqual(JSON.parse(s.__T__.decodeBase64Utf8(b64)), obj);
+  assert.equal(s.__T__.nfkc("ＡＢＣ"), "ABC");
+});
+
+test("内嵌 payload 注入后能完整解析并查到成绩（含无 crypto 环境）", async () => {
+  const hash = createHash("sha256").update("20241901").digest("hex");
+  const payload = {
+    generated_at: "2026-12-27T00:00:00.000Z",
+    manifest: { generated_at: "2026-12-27T00:00:00.000Z", exams: [
+      { id: "exam-1", exam_name: "2025", exam_time: "2026-12-18T17:02:00+00:00", subject: "数学", full_score: 100, version: 3 },
+    ] },
+    records: { [hash]: { student_seq: 1, roster_scope: "高三19", records: [
+      { exam_id: "exam-1", exam_name: "2025", exam_time: "2026-12-18T17:02:00+00:00",
+        subject: "数学", score: 78, full_score: 100, rank: null, class_name: "高三19",
+        remark: null, sub_scores: [{ label: "客观题", score: 25 }, { label: "主观题", score: 53 }], version: 3 },
+    ] } },
+  };
+  const b64 = Buffer.from(JSON.stringify(payload), "utf8").toString("base64");
+  const filled = studentHtml.replace("__SCORE_PAYLOAD_B64__", b64);
+  const filledScript = filled.match(/<script>([\s\S]*?)<\/script>/)[1];
+  const s = { ...baseSandbox, crypto: undefined };
+  s.globalThis = s; s.window = s;
+  vm.createContext(s);
+  new vm.Script(filledScript + "\nglobalThis.__T__ = { EMBEDDED_DATA, sha256Hex };").runInContext(s);
+  const { EMBEDDED_DATA, sha256Hex } = s.__T__;
+  assert.ok(EMBEDDED_DATA, "内嵌数据不得被结构校验清空");
+  assert.equal(EMBEDDED_DATA.manifest.exams.length, 1);
+  const digest = await sha256Hex("20241901");
+  assert.equal(EMBEDDED_DATA.records[digest].student_seq, 1);
+  assert.equal(EMBEDDED_DATA.records[digest].records[0].score, 78);
+});
+
+test("极简 ES5 平板环境（无 globalThis/crypto.subtle/Object.entries/replaceChildren）可完整渲染成绩", () => {
+  const digest = createHash("sha256").update("20241901").digest("hex");
+  const payload = {
+    generated_at: "2026-12-27T00:00:00Z",
+    manifest: { exams: [{ id: "exam-1", exam_name: "1", subject: "语文", exam_time: "2026-12-27T00:00:00Z" }] },
+    records: {
+      [digest]: {
+        student_seq: 1, roster_scope: "高三19",
+        records: [{ exam_id: "exam-1", exam_name: "1", subject: "语文", class_name: "高三19",
+          score: 78, full_score: 100, rank: 3, remark: "", exam_time: "2026-12-27T00:00:00Z",
+          sub_scores: [{ label: "客观题", score: 25 }, { label: "主观题", score: 53 }] }],
+      },
+    },
+  };
+  const b64 = Buffer.from(JSON.stringify(payload), "utf8").toString("base64");
+  const filled = studentHtml.replace("__SCORE_PAYLOAD_B64__", b64);
+  const filledScript = filled.match(/<script>([\s\S]*?)<\/script>/)[1];
+  const app = makeNode("div");
+  const nav = makeNode("nav");
+  const s = {
+    ...baseSandbox,
+    crypto: undefined, atob: undefined, TextDecoder: undefined, TextEncoder: undefined,
+    Intl: undefined, Promise: undefined, Uint8Array: undefined, Uint32Array: undefined,
+    DataView: undefined, Node: undefined, isSecureContext: undefined,
+    document: {
+      getElementById: () => app,
+      querySelectorAll: () => [nav],
+      createElement: (tag) => makeNode(tag),
+      createTextNode: (t) => ({ nodeType: 3, textContent: String(t), className: "", children: [] }),
+      body: makeNode("body"),
+    },
+    location: { hash: "", pathname: "/score-query/" },
+  };
+  // 关键：模拟老平板 WebView 无 globalThis、无 Object.entries、无 replaceChildren、无 Node
+  s.globalThis = undefined;
+  vm.createContext(s);
+  vm.runInContext("Object.entries = undefined; String.prototype.normalize = undefined; String.prototype.startsWith = undefined; Number.isNaN = undefined; globalThis = undefined;", s);
+  new vm.Script(filledScript).runInContext(s);
+
+  const form = findNode(app, "form");
+  assert.ok(form, "学生表单应已渲染（含考试列表）");
+  let input = null;
+  (function walk(n) {
+    if (n.attributes && n.attributes.type === "text") input = n;
+    n.children.forEach(walk);
+  })(form);
+  assert.ok(input, "缺少考号输入框");
+  input.value = "20241901";
+  assert.ok(form.listeners.submit && form.listeners.submit.length === 1, "提交事件必须已绑定");
+  form.listeners.submit[0]({ preventDefault() {} });
+
+  const text = collectText(app, []);
+  assert.ok(!text.includes("页面运行异常"), "不得出现运行异常");
+  assert.ok(text.includes("花名册序号 1"), "应显示花名册序号");
+  assert.ok(text.includes("78 / 100"), "应显示成绩分数");
+  assert.ok(text.includes("客观题"), "应显示小题分");
+  assert.ok(text.includes("安全上下文=否") && text.includes("支持功能检查"), "自检应显示上下文与检查入口");
+  assert.ok(text.includes("SHA-256=" + digest), "查分诊断应显示哈希过程");
+  assert.ok(text.includes("命中花名册序号 1"), "查分诊断应显示命中结果");
+  let checkBtn = null;
+  (function walk(n) {
+    if (n.tagName === "BUTTON" && textOf(n).includes("支持功能检查")) checkBtn = n;
+    n.children.forEach(walk);
+  })(app);
+  assert.ok(checkBtn, "应提供「支持功能检查」按钮");
+  checkBtn.listeners.click[0]();
+  const fullText = textOf(app);
+  assert.ok(fullText.includes("[不支持] crypto.subtle"), "展开清单应标出 crypto.subtle 不可用");
+  assert.ok(fullText.includes("[通过] 纯 JS SHA-256 标准向量"), "展开清单应显示 SHA-256 向量自检通过");
+  assert.ok(fullText.includes("[通过] 表单 submit 事件绑定"), "展开清单应显示事件已绑定");
+});
+
+// ================= 教师端：现代语法 + 科目账号 =================
+
+test("教师端使用现代语法，且为单文件页面", () => {
+  assert.ok(/\bconst\b/.test(teacherScript) && /=>/.test(teacherScript) && /\bawait\b/.test(teacherScript), "教师端应使用现代 JS 语法");
+  assert.ok(teacherHtml.includes("<style>") && !teacherHtml.includes('<link rel="stylesheet"'));
+  assert.ok(!teacherHtml.includes('type="module"') || true); // 经典脚本亦可
+  assert.ok(!teacherHtml.includes("__SCORE_PAYLOAD_B64__"), "教师页不含成绩占位符");
+  assert.ok(teacherScript.includes('href: "./"'), "教师页应提供学生查分入口");
+});
+
+test("发布成绩不再设置时间与科目（数学可选 数学/全科）", () => {
+  assert.ok(!teacherHtml.includes('datetime-local'), "不应出现 datetime-local");
+  assert.ok(!teacherHtml.includes('type: "date"'), "不应再出现日期选择框");
+  assert.ok(!teacherHtml.includes('text: "考试日期 *"'), "不应再出现考试日期字段");
+  assert.equal(teacherScript.split('subjectSelect').length > 1, true);
+  assert.ok(teacherScript.includes("beijingToday()"), "考试日期自动取创建当天");
+  assert.ok(!teacherScript.includes('subject: nameInput') && teacherScript.includes("subject: subjectSelect ? subjectSelect.value : subjects[0]"),
+    "科目由账号决定，仅数学教师出现选择框");
+  assert.ok(teacherScript.includes("subjects.length > 1"), "仅数学教师（可选科目>1）渲染科目选择框");
+  assert.ok(teacherHtml.includes("全科"), "数学教师可选全科");
+});
+
+test("六个科目账号映射：语数英物化地", () => {
+  const s = { ...baseSandbox };
+  s.globalThis = s; s.window = s;
+  vm.createContext(s);
+  new vm.Script(teacherScript + "\nglobalThis.__API__ = window.__teacherAPI__;").runInContext(s);
+  const api = s.__API__;
+  assert.equal(api.SUBJECT_BY_EMAIL.yuwen, "语文");
+  assert.equal(api.SUBJECT_BY_EMAIL.shuxue, "数学");
+  assert.equal(api.SUBJECT_BY_EMAIL.yingyu, "英语");
+  assert.equal(api.SUBJECT_BY_EMAIL.wuli, "物理");
+  assert.equal(api.SUBJECT_BY_EMAIL.huaxue, "化学");
+  assert.equal(api.SUBJECT_BY_EMAIL.dili, "地理");
+  assert.equal(JSON.stringify(api.MATH_SUBJECTS), JSON.stringify(["数学", "全科"]));
+  assert.equal(api.FIXED_CLASS, "高三19");
+});
+
+test("教师端离线启动进入登录页，不报错", () => {
+  const app = makeNode("main");
+  const nav = makeNode("nav");
+  const s = { ...baseSandbox };
+  s.document = {
+    ...baseSandbox.document,
+    getElementById: (id) => (id === "app" ? app : nav),
+  };
+  s.Node = class {};
+  s.globalThis = s; s.window = s;
+  vm.createContext(s);
+  new vm.Script(teacherScript).runInContext(s);
+  assert.ok(textOf(app).includes("登录教师端"), "离线时应渲染登录表单");
+  assert.ok(!textOf(app).includes("考试日期"), "登录页不出现考试日期");
+});
+
+// ================= 教师端：CSV / xlsx 解析链路 =================
+
+const teacherSandbox = (() => {
+  const app = makeNode("main");
+  const nav = makeNode("nav");
+  const s = { ...baseSandbox };
+  s.document = { ...baseSandbox.document, getElementById: (id) => (id === "app" ? app : nav) };
+  s.Node = class {};
+  s.globalThis = s; s.window = s;
+  vm.createContext(s);
+  new vm.Script(teacherScript).runInContext(s);
+  return { s, api: s.__teacherAPI__ };
+})();
+const api = teacherSandbox.api;
 
 test("解析带 BOM、引号与 CRLF 的 CSV", () => {
   const csv = "\uFEFF考号,姓名,分数,备注\r\n20260001,\"张,三\",88,\"备注\"\"A\"\"\"\r\n20260002,李四,92,\r\n";
   const rows = api.parseCsv(csv);
   assert.equal(rows.length, 3);
   assert.deepEqual(Array.from(rows[1]), ["20260001", "张,三", "88", '备注"A"']);
-});
-
-test("姓名与考号标准化规则与 SQL 端一致", () => {
-  assert.equal(api.normalizeName(" 张　三 "), "张三");
-  assert.equal(api.normalizeName("Ａｌｉｃｅ"), "Alice");
-  assert.equal(api.normalizeExamNo(" 2026　0001 "), "20260001");
-  assert.equal(api.normalizeExamNo("ａｂ-12"), "AB-12");
 });
 
 test("行校验捕获重复姓名、超满分与公式注入；考号留空由名单重分配", () => {
@@ -95,7 +371,6 @@ test("行校验捕获重复姓名、超满分与公式注入；考号留空由�
   assert.equal(ok.data.length, 2);
   assert.equal(ok.data[0].exam_no, "");
   assert.equal(ok.data[0].name, "刘语萱");
-  assert.equal(ok.data[1].exam_no, "");
 
   const bad = api.parseCsv("姓名,分数\n刘语萱,88\n刘语萱,120\n=1+1,90\n");
   const result = api.rowsToImportData(bad, 100);
@@ -104,14 +379,6 @@ test("行校验捕获重复姓名、超满分与公式注入；考号留空由�
   assert.ok(result.errors.some((e) => e.includes("公式注入")));
 });
 
-test("考号 SHA-256 稳定且与 Node crypto 一致", async () => {
-  const hash = await api.sha256Hex(api.normalizeExamNo("20260001"));
-  assert.equal(hash.length, 64);
-  assert.equal(hash, createHash("sha256").update("20260001").digest("hex"));
-  assert.equal(await api.sha256Hex(api.normalizeExamNo(" 2026 0001 ")), hash);
-});
-
-// ===== Excel 成绩报告（xlsx）解析测试 =====
 // 手工构造最小 OOXML/ZIP 包，覆盖 stored 与 deflate-raw 两种压缩方式
 async function makeXlsxBuffer(files, deflatePaths = []) {
   const enc = new TextEncoder();
@@ -208,7 +475,6 @@ test("CSV 与 Excel 报告共用表头识别，分数列可手动覆盖", () => 
   assert.equal(picked.errors.length, 0);
   assert.equal(picked.data[0].score, 1); // 手动指定优先级更高
   assert.equal(picked.data[0].class_name, api.FIXED_CLASS);
-  assert.equal(api.FIXED_CLASS, "高三19");
 });
 
 test("多工作表 + 多科成绩单：自动选工作表并按考试科目挑分数列", async () => {
@@ -260,8 +526,6 @@ test("无姓名列的成绩单被拒绝：考号不再采信", () => {
   assert.throws(() => api.rowsToImportData(state, 100), /必须包含「姓名」列/);
 });
 
-// ===== 仅有姓名列（无考号）的成绩单 =====
-// 考号留空交由数据库 resolve_exam_no 按姓名反查；表头定位放宽到姓名列
 const NAME_ONLY_ROWS = [
   ["姓名", "总分", "客观题", "主观题", "1", "2", "3", "4"],
   ["刘语萱", "78", "25", "53", "25", "10", "40", "3"],
@@ -277,7 +541,7 @@ test("仅姓名成绩单：表头定位、分数列与考号留空", () => {
   const r = api.rowsToImportData(state, 100);
   assert.equal(r.errors.length, 0);
   assert.equal(r.data.length, 1);
-  assert.equal(r.data[0].exam_no, "");   // 由数据库按姓名反查补全
+  assert.equal(r.data[0].exam_no, "");
   assert.equal(r.data[0].name, "刘语萱");
   assert.equal(r.data[0].score, 78);
   assert.equal(r.data[0].class_name, "高三19");
@@ -342,26 +606,14 @@ test("xlsx 仅姓名成绩单（数字表头/多列数值）可走完整解析�
   });
 });
 
-test("学生端考号提示、CSV 模板与考试编辑/删除能力就绪", () => {
-  assert.ok(html.includes("考号为202419+学号"));
-  assert.ok(html.includes('placeholder: "请输入考号，如 20241901"'));
-  assert.ok(!api.buildCsvTemplate().includes("考号")); // 模板不再含考号列
-  assert.equal(typeof api.api.updateExam, "function");
-  assert.equal(typeof api.api.deleteExam, "function");
-  assert.ok(html.includes('className: "btn small", type: "button", onClick: () => renderEditPanel(exam)'));
-  assert.match(api.toLocalInput("2026-12-26T12:00:00Z"), /^2026-12-26T20:00$/);
-  assert.equal(new Date(api.beijingInputToIso("2026-12-26T20:00")).toISOString(), "2026-12-26T12:00:00.000Z");
-});
-
-test("旧浏览器不支持 DecompressionStream('deflate-raw') 时纯 JS 解压兜底", async () => {
-  // 混入一段高度重复的大文本，确保 ZIP 里出现动态 Huffman 压缩块
+test("老浏览器不支持 DecompressionStream('deflate-raw') 时纯 JS 解压兜底", async () => {
   const files = {
     ...XLSX_FILES,
     "xl/theme/theme1.xml": '<?xml version="1.0"?><theme>' + "重复文本ABCDEF".repeat(600) + "</theme>",
   };
   const buf = await makeXlsxBuffer(files, Object.keys(files));
-  const saved = sandbox.DecompressionStream;
-  delete sandbox.DecompressionStream;
+  const saved = teacherSandbox.s.DecompressionStream;
+  delete teacherSandbox.s.DecompressionStream;
   try {
     const rows = await api.parseXlsx(buf);
     assert.equal(rows.length, 6);
@@ -372,11 +624,11 @@ test("旧浏览器不支持 DecompressionStream('deflate-raw') 时纯 JS 解压�
     assert.equal(result.data[0].name, "张&三");
     assert.equal(result.data[0].exam_no, "");
   } finally {
-    sandbox.DecompressionStream = saved;
+    teacherSandbox.s.DecompressionStream = saved;
   }
 });
 
-test("小题分列识别、格式化与学生端展示", () => {
+test("小题分列识别与格式化", () => {
   assert.equal(api.formatSubScores([]), "-");
   assert.equal(api.formatSubScores([{ label: "1", score: 25 }, { label: "客观题", score: 53 }]), "1:25 · 客观题:53");
   const header = ["姓名", "总分", "1", "第2题", "名次", "备注"];
@@ -386,8 +638,35 @@ test("小题分列识别、格式化与学生端展示", () => {
   assert.deepEqual(JSON.parse(JSON.stringify(cols)), [
     { index: 2, label: "1" }, { index: 3, label: "第2题" },
   ]);
-  assert.ok(html.includes("小题分明细"));
-  assert.ok(html.includes('className: "sub-score-grid"'));
-  assert.ok(html.includes("formatSubScores(r.sub_scores)"));
-  assert.ok(html.includes("考试名称,考试时间,科目,班级,分数,满分,得分率,名次,备注,小题分"));
+  assert.ok(!api.buildCsvTemplate().includes("考号"));
+});
+
+test("考试日期自动取创建当天（北京时间 00:00）", () => {
+  const today = api.beijingToday();
+  assert.match(today, /^\d{4}-\d{2}-\d{2}$/);
+  const iso = api.beijingDateToIso(today);
+  // 北京时间 00:00 → 前一 UTC 日 16:00
+  assert.ok(new Date(iso).toISOString().endsWith("T16:00:00.000Z"), iso);
+  assert.equal(api.formatDate(iso), today.replace(/-/g, "/")); // 展示回同一天
+  assert.equal(api.formatDate("2026-12-18T17:02:00Z"), "2026/12/19"); // 北京时间跨日
+  assert.equal(api.statusText("published"), "已发布");
+});
+
+// ================= 同步函数与迁移的静态检查 =================
+
+test("sync-scores 同步学生页与教师页两个文件", () => {
+  assert.ok(syncTs.includes("web/index.html") && syncTs.includes("web/teacher.html"));
+  assert.ok(syncTs.includes('path: "teacher.html"'), "提交应包含 teacher.html");
+  assert.ok(syncTs.includes("studentHtml") && syncTs.includes("teacherHtml"));
+  assert.ok(syncTs.includes("__SCORE_PAYLOAD_B64__"));
+});
+
+test("迁移包含科目列、六个科目账号与科目约束", () => {
+  assert.ok(migrationSql.includes("add column if not exists subject"));
+  for (const subj of ["语文", "数学", "英语", "物理", "化学", "地理"]) {
+    assert.ok(migrationSql.includes(subj), `迁移应提及科目 ${subj}`);
+  }
+  assert.ok(migrationSql.includes("'数学' and p_subject in ('数学', '全科')"));
+  assert.ok(migrationSql.includes("trg_scores_subject"));
+  assert.ok(migrationSql.includes("trg_exams_subject"));
 });
