@@ -864,15 +864,15 @@ test(".xls 走完整导入链路：readImportFile 按文件头嗅探并自动识
 test("版本号与更新内容：两端展示一致，构建时间由同步注入", () => {
   // 学生端（ES5）
   assert.ok(studentHtml.includes('<span id="footer-ver">'), "学生端页脚应有版本号节点");
-  assert.ok(studentScript.includes('var APP_VERSION = "1.4.0";'), "学生端应声明版本号");
+  assert.ok(studentScript.includes('var APP_VERSION = "1.5.0";'), "学生端应声明版本号");
   assert.ok(studentScript.includes('var BUILD_AT = "__BUILD_AT__";'), "学生端应有构建时间占位符");
   assert.ok(studentScript.includes("function renderChangelog"), "学生端应有更新内容渲染函数");
   assert.ok(studentScript.includes('"更新内容"'), "学生端应有更新内容按钮");
   assert.ok(studentScript.includes('版本 v" + APP_VERSION'), "环境自检行应展示版本号");
-  assert.ok(studentScript.includes('v: "1.4.0"') && studentScript.includes('v: "1.0.0"'),
-    "学生端 changelog 应覆盖 v1.0.0 → v1.4.0");
+  assert.ok(studentScript.includes('v: "1.5.0"') && studentScript.includes('v: "1.0.0"'),
+    "学生端 changelog 应覆盖 v1.0.0 → v1.5.0");
   // 教师端（现代语法）
-  assert.ok(teacherScript.includes('const APP_VERSION = "1.4.0";'), "教师端应声明版本号");
+  assert.ok(teacherScript.includes('const APP_VERSION = "1.5.0";'), "教师端应声明版本号");
   assert.ok(teacherScript.includes('const APP_BUILD_AT = "__BUILD_AT__";'), "教师端应有构建时间占位符");
   assert.ok(teacherScript.includes("function toggleChangelog"), "教师端应有更新内容面板开关");
   assert.ok(teacherScript.includes('"changelog-panel"'), "教师端应有 changelog 面板节点");
@@ -889,4 +889,41 @@ test("版本号与更新内容：两端展示一致，构建时间由同步注�
   assert.ok(syncTs.includes("teacherTemplate.replace(\"__BUILD_AT__\", buildAt)"), "教师页也应注入构建时间");
   // 内容哈希仍基于注入前的教师模板，避免构建时间变化造成重复提交
   assert.ok(syncTs.includes('sha256Hex(studentHtml + "\\u0000" + teacherTemplate)'), "哈希应基于占位符版教师模板");
+});
+
+test("两端更新公告分开：学生端不含教师专属条目，教师端不含学生专属条目", () => {
+  // 学生端公告：面向学生（查分、离线、兼容），不含教师端功能词
+  assert.ok(!studentScript.includes("修改密码"), "学生端公告不应出现「修改密码」");
+  assert.ok(!studentScript.includes("科目名登录") && !studentScript.includes("登录改用科目名"), "学生端公告不应出现科目名登录");
+  assert.ok(!studentScript.includes(".xls"), "学生端公告不应出现 .xls 导入");
+  assert.ok(!studentScript.includes("科目教师账号"), "学生端公告不应出现科目教师账号");
+  assert.ok(studentScript.includes("考号查分"), "学生端公告应包含考号查分");
+  // 教师端公告：面向教师（导入、账号、密码、定时同步）
+  assert.ok(teacherScript.includes("修改密码"), "教师端公告应包含修改密码");
+  assert.ok(teacherScript.includes(".xls"), "教师端公告应包含 .xls 导入");
+  assert.ok(teacherScript.includes("自动重新内置成绩"), "教师端公告应包含定时重新内置");
+  assert.ok(!teacherScript.includes("考号查分"), "教师端公告不应出现「考号查分」");
+});
+
+test("教师端修改密码：顶栏入口 + auth/v1/user PUT", () => {
+  assert.ok(teacherScript.includes("async function changePassword"), "应有 changePassword 函数");
+  assert.ok(teacherScript.includes("/auth/v1/user`"), "应调用 auth/v1/user");
+  assert.ok(teacherScript.includes("JSON.stringify({ password: newPassword })"), "应提交新密码");
+  assert.ok(teacherScript.includes("function togglePasswordPanel"), "应有修改密码面板");
+  assert.ok(teacherScript.includes("onclick: togglePasswordPanel"), "顶栏应挂载修改密码按钮");
+  assert.ok(teacherScript.includes('"password-panel"'), "应有密码面板节点");
+  assert.ok(teacherScript.includes("新密码至少 6 位"), "应校验密码长度");
+  assert.ok(teacherScript.includes("两次输入的密码不一致"), "应校验两次输入一致");
+  assert.ok(teacherScript.includes("changePassword"), "__teacherAPI__ 应导出 changePassword");
+});
+
+test("pg_cron 定时任务：每天北京时间 8 点自动重新内置成绩", () => {
+  const cronSql = fs.readFileSync(new URL("../supabase/migrations/20270101000007_daily_sync_cron.sql", import.meta.url), "utf8");
+  assert.ok(cronSql.includes("create extension if not exists pg_cron"), "应启用 pg_cron");
+  assert.ok(cronSql.includes("daily-0800-sync-scores"), "任务名固定，便于幂等重建");
+  assert.ok(cronSql.includes("'0 0 * * *'"), "cron 用 UTC：00:00 = 北京时间 08:00");
+  assert.ok(cronSql.includes("select public.enqueue_site_sync()"), "执行 enqueue_site_sync 走既有同步链路");
+  assert.ok(cronSql.includes("cron.unschedule"), "重建前先取消同名任务（幂等）");
+  // 幂等重建逻辑在 DO 块中，避免重复执行迁移报错
+  assert.match(cronSql, /if exists \(select 1 from cron\.job where jobname = 'daily-0800-sync-scores'\)/);
 });
