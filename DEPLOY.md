@@ -3,6 +3,9 @@
 按本文从第 1 步做到第 8 步即可上线。站点分为**两个独立页面**，均发布到 GitHub Pages：
 
 - **学生端 `web/index.html`**（站点根路径 `/`）：单文件数据内嵌链路，前端 JS 与 CSS 全部内联（无 `<link>`、无外部资源请求、无任何 fetch），Edge Function 同步时将已发布成绩以 base64 内嵌到 `SCORE_PAYLOAD_B64` 常量；学生打开页面时，页面与全部成绩数据**一次性下载到本地**，查分与成绩单 CSV 导出全在浏览器本地完成；内联脚本为**纯 ES5**（`var` + `function`，零 `const`/`let`/箭头函数/`async`/`await`/`?.`/`??`/`Promise`），不依赖 `crypto.subtle`、`TextDecoder`、`atob`、`Intl`、`String.normalize/startsWith`、TypedArray，HTTP、校园网代理、5G高效课堂等校内 App 的旧版 WebView 平板同样能查到完整成绩；页面提供「重新加载最新版本」按钮绕开 App 缓存，并显示脚本异常与「环境自检」信息。
+- **定时重新内置**：迁移 `20270101000007_daily_sync_cron.sql` 启用 pg_cron，任务 `daily-0800-sync-scores`（UTC 00:00 = 北京时间 08:00）每天自动执行 `enqueue_site_sync()`，成绩当日发布、次日早上自动生效；内容无变化时同步自动跳过。查看任务：`select * from cron.job;` 查看运行记录：`select * from cron.job_run_runs order by start_time desc limit 5;`（或 `cron.job_run_details`）。
+- **教师修改密码**：教师端顶栏「修改密码」（PUT `/auth/v1/user`，至少 6 位）；忘记密码需管理员在 Supabase Authentication → Users 重置。
+- **公告分开**：两端各自维护 `CHANGELOG`——学生端只写学生相关（查分、兼容、离线），教师端只写教师相关（导入、账号、密码、同步），发版时分开更新。
 - **版本号与更新内容**：两个页面各维护一个 `APP_VERSION` 与 `CHANGELOG`（更新内容清单）。学生端在页脚显示「页面版本 vX.Y.Z，构建于 …」，环境自检行附带版本号，查分卡提供「更新内容」按钮；教师端顶栏显示版本号与「更新内容」按钮（弹出面板）。构建时间由 sync-scores 同步时注入 `__BUILD_AT__` 占位符；每次发布只需同步更新两个页面里的 `APP_VERSION` 与 `CHANGELOG` 首条。
 - **教师端 `web/teacher.html`**（`/teacher.html`）：现代 JS 语法（const/let、箭头函数、async/await、模板字符串），交互与渲染由独立 JS + CSS 完成。内置**六个科目账号**（语文 / 数学 / 英语 / 物理 / 化学 / 地理），登录只需输入**科目名**（如「数学」，也支持拼音前缀或完整邮箱，前端自动补全邮箱后缀）。教师登录后：**新建考试无需选择日期（自动取创建当天北京时间）也无需选择科目（由账号决定，数学教师可在「数学 / 全科」二选一）**；考试列表只显示本科目（数学教师含全科）考试；数据库 RLS 与触发器按科目双重约束，防止跨科目写入。教师端任何改动都会由数据库触发器自动把最新成绩重新内置一次到学生页面 HTML，教师页也提供「重新内置成绩数据」手动兜底按钮。
 
