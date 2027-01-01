@@ -212,7 +212,7 @@ function decodeBase64Utf8(b64) {
   }
   return out;
 }
-var SCORE_PAYLOAD_B64 = "eyJnZW5lcmF0ZWRfYXQiOiIyMDI3LTAxLTAxVDAxOjIyOjE2LjEyM1oiLCJtYW5pZmVzdCI6eyJnZW5lcmF0ZWRfYXQiOiIyMDI3LTAxLTAxVDAxOjIyOjE2LjEyM1oiLCJleGFtcyI6W119LCJyZWNvcmRzIjp7fX0=";
+var SCORE_PAYLOAD_B64 = "eyJnZW5lcmF0ZWRfYXQiOiIyMDI3LTAxLTAxVDA0OjE0OjAwLjE1OFoiLCJtYW5pZmVzdCI6eyJnZW5lcmF0ZWRfYXQiOiIyMDI3LTAxLTAxVDA0OjE0OjAwLjE1OFoiLCJleGFtcyI6W119LCJyZWNvcmRzIjp7fX0=";
 var EMBEDDED_DATA = null;
 try {
   if (SCORE_PAYLOAD_B64 && SCORE_PAYLOAD_B64.indexOf("__") !== 0) {
@@ -229,7 +229,7 @@ try {
 // ===== 版本号与更新内容（学生端公告，与教师端分开） =====
 // APP_VERSION 随每次发布手动更新；BUILD_AT 由 sync-scores 同步时注入（本地打开保持占位符则不显示）
 var APP_VERSION = "1.5.0";
-var BUILD_AT = "2027-01-01T01:22:16.336Z";
+var BUILD_AT = "2027-01-01T04:14:00.483Z";
 var CHANGELOG = [
   { v: "1.5.0", date: "2027/01/01", items: ["每天早上 8 点自动刷新内置成绩，老师发布后次日自动生效", "查分页新增版本号与「更新内容」面板"] },
   { v: "1.4.0", date: "2026/12/31", items: ["全面兼容平板和校园 App 内置旧浏览器（纯 ES5）", "查分过程逐步追踪，查不到时提供「支持功能检查」自助排查", "支持全角考号输入（如１２３４５６）"] },
